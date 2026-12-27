@@ -15,7 +15,7 @@ import { WindsurfAdapter } from './windsurf.js';
 import { ClineAdapter } from './cline.js';
 import { VibeAdapter } from './vibe.js';
 
-export { BaseAdapter, AdapterConfig, AdapterResult } from './base.js';
+export { BaseAdapter, type AdapterConfig, type AdapterResult } from './base.js';
 export { AGENT_COMMANDS, detectInstalledAgents } from './detect.js';
 export type { DetectFn } from './detect.js';
 export { ClaudeCodeAdapter } from './claude.js';
