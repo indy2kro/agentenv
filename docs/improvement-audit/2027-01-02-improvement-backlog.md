@@ -1,6 +1,6 @@
 # Improvement Backlog — 2027-01-02
 
-Target: 40 · Found: 48 deduplicated items · Completed: 1/48
+Target: 40 · Found: 48 deduplicated items · Completed: 2/48
 
 > **How to use this document — read before implementing anything.**
 > As you finish each item, change `- [ ]` to `- [x]`, append ` ✅ <commit-sha>`,
@@ -64,7 +64,7 @@ Each item is counted once, under the area of its first reference.
 
 - [x] **BUG-01** `apply` replaces a hand-written project `mise.toml` with no backup or warning — `toolchain/mise.ts:603-614`, `commands/apply.ts:452-457`, `commands/uninstall.ts:364-368` · effort S · impact high ✅ 52e3b8a
   **Reproduced**: a file with `node = "22"` and a `[tasks.build]` table lost both, and `--dry-run` only said `[update]`. Call `backupBeforeFirstEdit` and warn when the agentenv header is missing. `--delete-mise-toml` also needs the header check before it unlinks the file.
-- [ ] **BUG-02** Saving a custom tool that has no `description` writes `description = undefined`, and the config no longer parses — `config/schema.ts:562,1031-1053` · effort S · impact high
+- [x] **BUG-02** Saving a custom tool that has no `description` writes `description = undefined`, and the config no longer parses — `config/schema.ts:562,1031-1053` · effort S · impact high ✅ c07de5c
   **Reproduced**: validation reports nothing, but after the save every command fails with a TOML error. Omit the line when it is unset, and validate the field, which the docs call required.
 - [ ] **BUG-03** `add`/`remove` rewrite a minimal config with every default spelled out, and drop its comments — `commands/config-edit.ts:190,229-235`, `config/schema.ts:520-636` · effort M · impact high
   **Reproduced**: `add bat` turned 8 lines into 78 and lost the comment. It also wrote `gemini_cli = false` and `hadolint = false`, which now override the user config that enabled them. Edit only the changed keys in place.
