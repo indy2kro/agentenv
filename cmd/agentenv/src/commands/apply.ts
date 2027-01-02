@@ -13,8 +13,8 @@ import {
   ClineAdapter,
   VibeAdapter,
 } from '../adapters/index.js';
-import type { BaseAdapter } from '../adapters/index.js';
-import { getEnabledAgents, loadConfig, validateConfig } from '../config/schema.js';
+import type { AdapterConfig, BaseAdapter } from '../adapters/index.js';
+import { getEnabledAgents, loadConfig, rtkEnabledFor, validateConfig } from '../config/schema.js';
 import type { AgentKey } from '../config/schema.js';
 import {
   configFilePath,
@@ -196,6 +196,7 @@ export function buildApplyDryRunPlan(
     for (const agent of agents) {
       const meta = AGENT_CONFIG_FILES[agent as AgentKey];
       if (!meta || (meta.projectOnly && config.scope === 'user')) continue;
+      if (!rtkEnabledFor(config, agent as AgentKey)) continue;
       const file = meta.check(baseDir);
       const relative = path.relative(baseDir, file);
       agentFiles.push({
@@ -209,7 +210,7 @@ export function buildApplyDryRunPlan(
 
   let tier0: DryRunTier0Agent[] | null = null;
   if (process.platform === 'win32') {
-    const shell = detectShell();
+    const shell = detectShell(undefined, config.tier0?.git_bash_path);
     if (shell.gitBashPath) {
       tier0 = agents.map((agent) => ({
         agent,
@@ -349,23 +350,24 @@ function adaptersFor(
   baseDir: string,
   options: ApplyOptions,
 ): BaseAdapter[] {
-  const adapterConfig = {
+  const adapterConfig = (agent: AgentKey): AdapterConfig => ({
     enabled: true,
     baseDir,
-    rtkEnabled: config.rtk?.enabled === true,
+    rtkEnabled: rtkEnabledFor(config, agent),
     scope: config.scope,
     rtkInit: options.rtkInit,
-  };
+  });
   const adapters: BaseAdapter[] = [];
-  if (config.agents?.claude_code) adapters.push(new ClaudeCodeAdapter(adapterConfig));
-  if (config.agents?.codex_cli) adapters.push(new CodexCliAdapter(adapterConfig));
-  if (config.agents?.copilot) adapters.push(new CopilotAdapter(adapterConfig));
-  if (config.agents?.opencode) adapters.push(new OpenCodeAdapter(adapterConfig));
-  if (config.agents?.gemini_cli) adapters.push(new GeminiCliAdapter(adapterConfig));
-  if (config.agents?.cursor) adapters.push(new CursorAdapter(adapterConfig));
-  if (config.agents?.windsurf) adapters.push(new WindsurfAdapter(adapterConfig));
-  if (config.agents?.cline) adapters.push(new ClineAdapter(adapterConfig));
-  if (config.agents?.vibe) adapters.push(new VibeAdapter(adapterConfig));
+  if (config.agents?.claude_code)
+    adapters.push(new ClaudeCodeAdapter(adapterConfig('claude_code')));
+  if (config.agents?.codex_cli) adapters.push(new CodexCliAdapter(adapterConfig('codex_cli')));
+  if (config.agents?.copilot) adapters.push(new CopilotAdapter(adapterConfig('copilot')));
+  if (config.agents?.opencode) adapters.push(new OpenCodeAdapter(adapterConfig('opencode')));
+  if (config.agents?.gemini_cli) adapters.push(new GeminiCliAdapter(adapterConfig('gemini_cli')));
+  if (config.agents?.cursor) adapters.push(new CursorAdapter(adapterConfig('cursor')));
+  if (config.agents?.windsurf) adapters.push(new WindsurfAdapter(adapterConfig('windsurf')));
+  if (config.agents?.cline) adapters.push(new ClineAdapter(adapterConfig('cline')));
+  if (config.agents?.vibe) adapters.push(new VibeAdapter(adapterConfig('vibe')));
   return adapters;
 }
 
@@ -441,7 +443,13 @@ export async function applyConfiguration(
     const tier0Mode = options.tier0Mode ?? config.tier0?.mode ?? 'auto';
     const writeShellFixFiles = resolveTier0WriteFiles(tier0Mode, process.stdin.isTTY === true);
     try {
-      const tier0 = fixShellConfiguration(baseDir, enabledAgents, writeShellFixFiles);
+      const tier0 = fixShellConfiguration(
+        baseDir,
+        enabledAgents,
+        writeShellFixFiles,
+        undefined,
+        config.tier0?.git_bash_path,
+      );
       (tier0.success ? messages : errors).push(`Tier 0: ${tier0.message}`);
       if (tier0.results) {
         for (const result of tier0.results) {

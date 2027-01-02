@@ -835,6 +835,11 @@ export function getEnabledAgents(config: AgentenvConfig): string[] {
   return AGENT_KEYS.filter((key) => agents[key] === true);
 }
 
+/** Whether `agent` gets rtk wiring: rtk is on and `[rtk.init]` doesn't turn this agent off. */
+export function rtkEnabledFor(config: AgentenvConfig, agent: AgentKey): boolean {
+  return config.rtk?.enabled === true && config.rtk.init?.[agent] !== false;
+}
+
 /**
  * Normalize a config parsed from TOML into the canonical schema shape.
  * Accepts the dotted `path.windows` / `version.windows` forms used in the

@@ -11,6 +11,7 @@ import {
   getEnabledAgents,
   loadConfig,
   resolveIntegrationScope,
+  rtkEnabledFor,
   validateConfig,
 } from '../config/schema.js';
 import type { AgentKey, AgentenvConfig, CustomTool } from '../config/schema.js';
@@ -331,7 +332,7 @@ export async function gatherStatus(deps: StatusDeps = {}): Promise<StatusReport>
   // What a script (or an agent) should run to repair any drift reported below.
   const applyFix = config.scope === 'user' ? 'agentenv apply --scope user' : 'agentenv apply';
   const validation = (deps.validateConfig ?? validateConfig)(config);
-  const shell = (deps.detectShell ?? detectShell)();
+  const shell = (deps.detectShell ?? detectShell)(undefined, config.tier0?.git_bash_path);
   const enabledAgents = (deps.getEnabledAgents ?? getEnabledAgents)(config) as AgentKey[];
   const exists = deps.fileExists ?? fs.existsSync;
   const fileContains =
@@ -355,13 +356,16 @@ export async function gatherStatus(deps: StatusDeps = {}): Promise<StatusReport>
       exists(configFile) &&
       (meta.contains === undefined || fileContains(configFile, meta.contains));
     const drift =
-      installed && !configured && rtkEnabled && !(meta.projectOnly && config.scope === 'user');
+      installed &&
+      !configured &&
+      rtkEnabledFor(config, agent) &&
+      !(meta.projectOnly && config.scope === 'user');
     return {
       key: agent,
       label: meta.label,
       installed,
       configured,
-      // With rtk rewriting off, apply() never writes any of these
+      // With rtk rewriting off (globally or for this agent), apply() never writes any of these
       // rtk-owned files for this agent by design — a missing one isn't
       // drift, it's the intended state.
       drift,

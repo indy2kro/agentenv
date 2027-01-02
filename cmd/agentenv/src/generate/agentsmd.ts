@@ -5,7 +5,13 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { AgentenvConfig, BINARY_MAP, TOOL_DESCRIPTIONS, DEFAULT_CONFIG } from '../config/schema.js';
+import {
+  AgentenvConfig,
+  BINARY_MAP,
+  TOOL_DESCRIPTIONS,
+  DEFAULT_CONFIG,
+  rtkEnabledFor,
+} from '../config/schema.js';
 import {
   PLATFORM_UNSUPPORTED_TOOLS,
   isPlatformUnsupported,
@@ -259,7 +265,7 @@ export function generateClaudeMd(config: AgentenvConfig = DEFAULT_CONFIG): strin
   lines.push('## Claude Code Specific Notes');
   lines.push('');
   lines.push('- AGENTS.md is the source of truth for tool availability and usage instructions');
-  if (config.rtk?.enabled === true) {
+  if (rtkEnabledFor(config, 'claude_code')) {
     lines.push('- RTK hooks are configured to optimize command execution');
   }
   lines.push('');

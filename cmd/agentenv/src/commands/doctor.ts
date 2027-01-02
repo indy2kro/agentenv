@@ -313,7 +313,16 @@ export function gatherDoctor(sectionFilter?: string, deps: GatherDoctorDeps = {}
   const wants = (label: string): boolean => wantsDoctorSection(sectionFilter, label);
 
   // System level
-  const shell = detectShellFn();
+  const configPath = findConfigPathFn();
+  let configuredGitBash: string | undefined;
+  try {
+    configuredGitBash = configPath
+      ? loadConfigFn(configPath, { layerUserConfig: true }).tier0?.git_bash_path
+      : undefined;
+  } catch {
+    // An unreadable config is reported in the Config section.
+  }
+  const shell = detectShellFn(undefined, configuredGitBash);
   const system: DoctorItem[] = [
     { status: 'ok', label: 'OS', detail: `${process.platform} (${process.arch})` },
   ];
@@ -330,7 +339,9 @@ export function gatherDoctor(sectionFilter?: string, deps: GatherDoctorDeps = {}
       system.push({
         status: 'fail',
         label: 'Git Bash',
-        detail: 'not found — install Git for Windows so agents get a real POSIX shell',
+        detail: configuredGitBash
+          ? `no bash.exe at tier0.git_bash_path (${configuredGitBash}) — correct it or remove it to autodetect`
+          : 'not found — install Git for Windows so agents get a real POSIX shell',
       });
     }
   }
@@ -388,7 +399,6 @@ export function gatherDoctor(sectionFilter?: string, deps: GatherDoctorDeps = {}
   sections.push({ title: 'Mise', items: miseItems });
 
   // Config
-  const configPath = findConfigPathFn();
   if (!configPath) {
     sections.push({
       title: 'Config',

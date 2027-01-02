@@ -319,7 +319,7 @@ completed) and duplicate names are validation **errors**.
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `enabled` | boolean | `true` | Whether agentenv runs rtk at all. Set `false` to skip command rewriting/hooks. |
-| `init` | table | all agents `true` | Which agents get `rtk init` run for them (one boolean per agent key). |
+| `init` | table | all agents `true` | Which enabled agents `apply` wires to rtk (one boolean per agent key). `false` adds no rtk hook for that agent; it doesn't remove one already there. |
 
 ## `[tier0]`
 
@@ -331,7 +331,7 @@ utilities. Every change `apply` makes here is recorded so
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `check_enabled` | boolean | `true` | Set `false` to skip the Tier 0 check/fix on Windows. |
-| `git_bash_path` | string | autodetected | Override the Git Bash `bin` path when detection fails. |
+| `git_bash_path` | string | autodetected | Git Bash's `bin` directory, used instead of autodetection. `apply` reports an error when it holds no `bash.exe`. |
 | `mode` | `"auto"` \| `"always"` \| `"never"` | `"auto"` | Whether the fix actually writes files. `"auto"` only does so with a TTY; an AI agent running `apply`/`setup --yes` never has one, so set `"always"` (or pass `apply --shell-fix always`) to have Tier 0 apply for it too. `"never"` always just checks and reports. |
 
 On non-Windows platforms this section has no effect (`status` reports it as

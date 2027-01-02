@@ -762,3 +762,28 @@ describe('gatherStatus — layered user config', () => {
     assert.equal(report.tools.find((tool) => tool.key === 'bat')?.pinned, '1.0.0');
   });
 });
+
+describe('gatherStatus — agents turned off under rtk.init', () => {
+  it('does not count their missing rtk wiring as drift', async () => {
+    const report = await gatherStatus({
+      findConfigPath: () => '/tmp/agentenv.toml',
+      loadConfig: () => ({ ...noopConfig, rtk: { enabled: true, init: { cline: false } } }),
+      resolveScopeDir: () => '/tmp',
+      getEnabledAgents: () => ['cline', 'codex_cli'],
+      isAgentInstalled: () => true,
+      detectShell: () =>
+        ({
+          isWindows: false,
+          isPosixCompatible: true,
+          currentShell: 'bash',
+          missingUtilities: [],
+        }) as never,
+      fileExists: () => false,
+      hasManagedMarker: () => true,
+    });
+    assert.deepEqual(
+      report.agents.map((agent) => agent.drift),
+      [false, true],
+    );
+  });
+});

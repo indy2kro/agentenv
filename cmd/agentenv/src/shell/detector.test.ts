@@ -874,3 +874,27 @@ describe('Tier 0 with relocated agent config dirs', () => {
     });
   });
 });
+
+describe('tier0.git_bash_path', { skip: process.platform !== 'win32' }, () => {
+  const gitRoot = (): string => {
+    const root = path.join(tempHome(), 'MyGit');
+    fs.mkdirSync(path.join(root, 'bin'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'bin', 'bash.exe'), '');
+    return root;
+  };
+
+  it('is used instead of autodetection, given as the bin dir, bash.exe or the Git root', () => {
+    const root = gitRoot();
+    const bin = path.join(root, 'bin');
+    for (const configured of [bin, path.join(bin, 'bash.exe'), root]) {
+      assert.equal(detectShell(undefined, configured).gitBashPath, bin);
+    }
+  });
+
+  it('is reported when it holds no bash.exe, not silently replaced', () => {
+    const missing = path.join(tempHome(), 'nowhere');
+    const result = fixShellConfiguration('.', ['claude_code'], false, tempStatePath(), missing);
+    assert.equal(result.success, false);
+    assert.ok(result.message.includes(missing), result.message);
+  });
+});

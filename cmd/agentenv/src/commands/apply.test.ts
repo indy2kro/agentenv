@@ -333,6 +333,33 @@ describe('apply pipeline', () => {
     }
   });
 
+  it('leaves out the agents turned off under rtk.init', async () => {
+    const home = tempDir('agentenv-home-');
+    const base = tempDir('agentenv-base-');
+    process.env.HOME = home;
+    process.env.USERPROFILE = home;
+    const rtk = fakeRtkInit();
+
+    const result = await applyConfiguration(
+      {
+        ...CONFIG,
+        agents: { claude_code: true, codex_cli: true, copilot: true },
+        rtk: { enabled: true, init: { claude_code: false, codex_cli: false } },
+      },
+      base,
+      { skipMiseInstall: true, rtkInit: rtk.fn },
+    );
+    assert.equal(result.success, true, result.errors.join('; '));
+    assert.deepEqual(
+      rtk.calls.map((call) => call.args.join(' ')),
+      ['--copilot'],
+    );
+    const settings = path.join(home, '.claude', 'settings.json');
+    assert.ok(
+      !fs.existsSync(settings) || !fs.readFileSync(settings, 'utf-8').includes('rtk hook claude'),
+    );
+  });
+
   it('does not delegate any rtk init when rtk is disabled', async () => {
     const home = tempDir('agentenv-home-');
     const base = tempDir('agentenv-base-');

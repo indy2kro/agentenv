@@ -123,6 +123,19 @@ export function findGitBashOnPath(
   }
 }
 
+/**
+ * The Git Bash bin directory `tier0.git_bash_path` means: that directory, the
+ * bash.exe in it, or the Git install root. Undefined when there is no bash.exe.
+ */
+function configuredGitBashDir(configured: string): string | undefined {
+  const dir = path.resolve(
+    /[\\/]bash\.exe$/i.test(configured) ? path.dirname(configured) : configured,
+  );
+  return [dir, path.join(dir, 'bin'), path.join(dir, 'usr', 'bin')].find((candidate) =>
+    fs.existsSync(path.join(candidate, 'bash.exe')),
+  );
+}
+
 export interface ShellInfo {
   currentShell: string;
   isPosixCompatible: boolean;
@@ -144,6 +157,7 @@ export interface ShellInfo {
  */
 export function detectShell(
   spawnSync: typeof child_process.spawnSync = child_process.spawnSync,
+  configuredGitBash?: string,
 ): ShellInfo {
   const isWindows = process.platform === 'win32';
   const isMacOS = process.platform === 'darwin';
@@ -167,7 +181,8 @@ export function detectShell(
     // Find Git Bash path (used by the Tier 0 fix even when the current shell
     // is PowerShell/cmd, so agents get pointed at a real POSIX shell).
     // Use path.resolve() to handle paths with spaces properly.
-    for (const gitPath of gitBashCandidatePaths()) {
+    const candidates = configuredGitBash ? [] : gitBashCandidatePaths();
+    for (const gitPath of candidates) {
       try {
         const resolvedPath = path.resolve(gitPath);
         if (fs.existsSync(resolvedPath)) {
@@ -181,7 +196,9 @@ export function detectShell(
 
     // None of the well-known install locations exist: search PATH itself,
     // which covers custom install directories.
-    if (!gitBashPath) {
+    if (configuredGitBash) {
+      gitBashPath = configuredGitBashDir(configuredGitBash);
+    } else if (!gitBashPath) {
       gitBashPath = findGitBashOnPath(spawnSync);
     }
   } else if (isMacOS) {
@@ -933,6 +950,7 @@ export function fixShellConfiguration(
   agents: AgentKey[] = [...AGENT_KEYS],
   complex: boolean = process.stdin.isTTY === true,
   statePath: string = shellFixStatePath(),
+  configuredGitBash?: string,
 ): {
   success: boolean;
   message: string;
@@ -944,7 +962,14 @@ export function fixShellConfiguration(
     // No early return when agentenv itself runs in Git Bash: the fix targets
     // each agent's own shell config, which doesn't depend on the shell
     // agentenv was launched from (see checkAgentShellConfiguration).
-    const shellInfo = detectShell();
+    const shellInfo = detectShell(undefined, configuredGitBash);
+
+    if (!shellInfo.gitBashPath && configuredGitBash) {
+      return {
+        success: false,
+        message: `no bash.exe found at tier0.git_bash_path (${configuredGitBash}); correct it, or remove it to autodetect Git Bash`,
+      };
+    }
 
     if (!shellInfo.gitBashPath) {
       return {
