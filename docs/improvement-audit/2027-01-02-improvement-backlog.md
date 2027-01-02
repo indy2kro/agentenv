@@ -1,6 +1,6 @@
 # Improvement Backlog — 2027-01-02
 
-Target: 40 · Found: 48 deduplicated items · Completed: 19/48
+Target: 40 · Found: 48 deduplicated items · Completed: 20/48
 
 > **How to use this document — read before implementing anything.**
 > As you finish each item, change `- [ ]` to `- [x]`, append ` ✅ <commit-sha>`,
@@ -100,7 +100,7 @@ Each item is counted once, under the area of its first reference.
   They say to run `mise trust` and `mise install` in `~/.config/agentenv`, but the file is now in mise's `conf.d`. Say `agentenv apply --scope user`. Every user-scope agent session loads this text.
 - [x] **BUG-19** The documented zsh setup, `source <(agentenv completion zsh)`, doesn't register the completion — `commands/completion.ts:146-176`, `docs/usage.md:276-277` · effort S · impact med ✅ 619b5f2
   The script has no `compdef` call and ends by running `_agentenv "$@"`, which only works when it is autoloaded from `fpath`. Read from the generated script, not tested in zsh. Register with `compdef` when sourced.
-- [ ] **BUG-20** The wizard saves custom tools without validating them — `commands/wizard.ts:151-213`, `commands/setup.ts:94-108` · effort S · impact med
+- [x] **BUG-20** The wizard saves custom tools without validating them — `commands/wizard.ts:151-213`, `commands/setup.ts:94-108` · effort S · impact med ✅ 4237e75
   An empty name or mise source is written to `agentenv.toml`, and the next command then rejects the file. Validate each prompt, and run `validateConfig` before saving.
 - [ ] **BUG-21** `generate.files = ["CLAUDE.md"]` produces a `CLAUDE.md` that imports a missing `AGENTS.md` — `generate/agentsmd.ts:255,381-386` · effort S · impact low
   **Reproduced**. Claude Code then gets no tool instructions. Inline the content when `AGENTS.md` isn't generated.
