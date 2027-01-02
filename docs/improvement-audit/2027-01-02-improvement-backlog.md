@@ -1,6 +1,6 @@
 # Improvement Backlog — 2027-01-02
 
-Target: 40 · Found: 48 deduplicated items · Completed: 17/48
+Target: 40 · Found: 48 deduplicated items · Completed: 18/48
 
 > **How to use this document — read before implementing anything.**
 > As you finish each item, change `- [ ]` to `- [x]`, append ` ✅ <commit-sha>`,
@@ -96,7 +96,7 @@ Each item is counted once, under the area of its first reference.
   The message itself says winget doesn't support self-update, but the run still counts as failed even if every tool was upgraded. Make it a warning with the package manager's command, unless `--self` was passed.
 - [x] **BUG-17** `status` can show Gemini, Codex or Cline as configured when they aren't — `commands/agent-files.ts:27-31,44,57-61` · effort S · impact med ✅ 3a3f7e1
   Any `~/.gemini/GEMINI.md` counts, including the user's own. Codex and Cline both check the same project `RTK.md`, so wiring one marks the other as done. Check for rtk's own content, as `claude_code` and `vibe` do.
-- [ ] **BUG-18** User-scope instructions send agents to a directory that has no mise config — `generate/agentsmd.ts:209-211` · effort S · impact med
+- [x] **BUG-18** User-scope instructions send agents to a directory that has no mise config — `generate/agentsmd.ts:209-211` · effort S · impact med ✅ adb67f5
   They say to run `mise trust` and `mise install` in `~/.config/agentenv`, but the file is now in mise's `conf.d`. Say `agentenv apply --scope user`. Every user-scope agent session loads this text.
 - [ ] **BUG-19** The documented zsh setup, `source <(agentenv completion zsh)`, doesn't register the completion — `commands/completion.ts:146-176`, `docs/usage.md:276-277` · effort S · impact med
   The script has no `compdef` call and ends by running `_agentenv "$@"`, which only works when it is autoloaded from `fpath`. Read from the generated script, not tested in zsh. Register with `compdef` when sourced.
