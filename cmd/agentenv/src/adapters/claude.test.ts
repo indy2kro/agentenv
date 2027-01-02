@@ -118,6 +118,34 @@ describe('Claude Code adapter', () => {
     }
   });
 
+  it("cleanup keeps the user's own hooks that share an entry with rtk's", async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'agentenv-claude-'));
+    const priorHome = process.env.HOME;
+    process.env.HOME = home;
+    const settingsPath = path.join(home, '.claude', 'settings.json');
+    fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
+    const guard = { type: 'command', command: 'my-guard' };
+    fs.writeFileSync(
+      settingsPath,
+      JSON.stringify({
+        hooks: {
+          PreToolUse: [
+            { matcher: 'Bash', hooks: [guard, { type: 'command', command: 'rtk hook claude' }] },
+          ],
+        },
+      }),
+    );
+
+    try {
+      await new ClaudeCodeAdapter({ enabled: true, baseDir: home, rtkEnabled: true }).cleanup();
+      const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+      assert.deepEqual(settings.hooks.PreToolUse, [{ matcher: 'Bash', hooks: [guard] }]);
+    } finally {
+      if (priorHome === undefined) delete process.env.HOME;
+      else process.env.HOME = priorHome;
+    }
+  });
+
   it('cleanup reports a corrupt settings.json as an error instead of fake success', async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'agentenv-claude-'));
     const priorHome = process.env.HOME;

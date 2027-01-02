@@ -187,15 +187,17 @@ export class ClaudeCodeAdapter extends BaseAdapter {
         // Remove RTK hooks, but only rewrite when the filter actually removed
         // something (a second cleanup is a no-op and must not churn the file).
         if (Array.isArray(settings.hooks?.PreToolUse)) {
-          const before = settings.hooks.PreToolUse.length;
-          settings.hooks.PreToolUse = settings.hooks.PreToolUse.filter(
-            (entry: any) =>
-              !(
-                entry.matcher === 'Bash' &&
-                entry.hooks?.some((hook: any) => hook.command === 'rtk hook claude')
-              ),
-          );
-          if (settings.hooks.PreToolUse.length !== before) {
+          let removed = false;
+          settings.hooks.PreToolUse = settings.hooks.PreToolUse.filter((entry: any) => {
+            if (entry.matcher !== 'Bash' || !Array.isArray(entry.hooks)) return true;
+            // The entry may also hold the user's own hooks: take out only rtk's.
+            const kept = entry.hooks.filter((hook: any) => hook.command !== 'rtk hook claude');
+            if (kept.length === entry.hooks.length) return true;
+            removed = true;
+            entry.hooks = kept;
+            return kept.length > 0;
+          });
+          if (removed) {
             writeFileWithRetry(settingsPath, JSON.stringify(settings, null, 2));
             result.filesModified.push(settingsPath);
           }
