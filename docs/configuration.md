@@ -124,6 +124,7 @@ path_linux   = "/usr/local/bin/mytool"
 
 [[custom_tools]]
 name = "otherthing"
+description = "What agents should use it for"
 mise_source = "github:someorg/otherthing"
 version = "latest"
 
@@ -291,7 +292,7 @@ on your machine. Two supported shapes:
 | Field | Type | Meaning |
 |---|---|---|
 | `name` | string | Tool key (also how it's announced in generated instructions). **Required.** |
-| `description` | string | One-line summary agents see. **Required.** |
+| `description` | string | One-line summary agents see. Leaving it out is a validation warning, and agents only see "Custom tool". |
 | `already_installed` | boolean | This tool is already on the machine; provide the path for your OS. |
 | `path_windows` | string | Absolute path when `already_installed` (Windows). |
 | `path_macos` | string | Absolute path when `already_installed` (macOS). |

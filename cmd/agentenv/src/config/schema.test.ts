@@ -126,6 +126,22 @@ describe('configuration persistence', () => {
 });
 
 describe('saveConfig', () => {
+  it('saves a custom tool without a description as a file that still loads', () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'agentenv-config-'));
+    const configPath = path.join(directory, 'agentenv.toml');
+    fs.writeFileSync(
+      configPath,
+      '[[custom_tools]]\nname = "other"\nmise_source = "github:someorg/other"\n',
+    );
+    const config = loadConfig(configPath);
+
+    saveConfig({ ...config, agents: { ...config.agents, copilot: true } }, configPath);
+
+    const reloaded = loadConfig(configPath);
+    assert.equal(reloaded.agents?.copilot, true);
+    assert.deepEqual(reloaded.custom_tools, config.custom_tools);
+  });
+
   it('does not rewrite the file — preserving hand-written comments — when the config is unchanged', () => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'agentenv-config-'));
     const configPath = path.join(directory, 'agentenv.toml');
@@ -187,6 +203,20 @@ describe('saveConfig', () => {
 
 describe('configuration validation', () => {
   const valid: AgentenvConfig = { scope: 'project', agents: { claude_code: true } };
+
+  it('warns about a custom tool with no description and rejects one that is not a string', () => {
+    const withDescription = (description: unknown) =>
+      validateConfig({
+        ...valid,
+        custom_tools: [{ name: 'other', mise_source: 'github:o/r', description } as CustomTool],
+      });
+
+    const missing = withDescription(undefined);
+    assert.deepEqual(missing.errors, []);
+    assert.ok(missing.warnings.some((w) => w.includes('"other"') && w.includes('description')));
+    assert.ok(withDescription(42).errors.some((e) => e.includes('description must be a string')));
+    assert.deepEqual(withDescription('Does things').warnings, []);
+  });
 
   it('accepts a well-formed config', () => {
     assert.deepEqual(validateConfig(valid), { errors: [], warnings: [] });

@@ -559,7 +559,7 @@ export function configToToml(config: AgentenvConfig): string {
     for (const ct of config.custom_tools) {
       lines.push('\n[[custom_tools]]');
       lines.push(`name = ${tomlString(ct.name)}`);
-      lines.push(`description = ${tomlString(ct.description)}`);
+      if (ct.description) lines.push(`description = ${tomlString(ct.description)}`);
       if (ct.already_installed !== undefined)
         lines.push(`already_installed = ${ct.already_installed}`);
       if (ct.mise_source) lines.push(`mise_source = ${tomlString(ct.mise_source)}`);
@@ -1039,6 +1039,17 @@ export function validateConfig(config: AgentenvConfig): {
         errors.push(`custom tool "${ct.name}" is defined more than once`);
       }
       seenNames.add(ct.name);
+      // Loaded from TOML, so the declared `string` type is not guaranteed.
+      const description: unknown = ct.description;
+      if (description !== undefined && typeof description !== 'string') {
+        errors.push(
+          `custom tool "${ct.name}" description must be a string, got ${JSON.stringify(description)}`,
+        );
+      } else if (!description?.trim()) {
+        warnings.push(
+          `custom tool "${ct.name}" has no description; agents will only see "Custom tool"`,
+        );
+      }
       if (ct.already_installed && !ct.path_windows && !ct.path_macos && !ct.path_linux) {
         warnings.push(
           `custom tool "${ct.name}" is marked already_installed but has no OS path set`,
