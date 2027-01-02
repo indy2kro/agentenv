@@ -17,6 +17,7 @@ import {
   renderUninstallSummary,
 } from './uninstall.js';
 import type { UninstallPlan } from './uninstall.js';
+import { generateMiseToml } from '../toolchain/mise.js';
 
 function tempDir(prefix: string): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -211,7 +212,7 @@ describe('buildUnwirePlan', () => {
 
   it('only plans a mise.toml deletion on a full unwire with deleteMiseToml requested', () => {
     const dir = tempDir('agentenv-unwire-plan-');
-    fs.writeFileSync(path.join(dir, 'mise.toml'), '# tools\n');
+    fs.writeFileSync(path.join(dir, 'mise.toml'), generateMiseToml(DEFAULT_CONFIG));
 
     const notRequested = buildUnwirePlan(
       DEFAULT_CONFIG,
@@ -227,7 +228,11 @@ describe('buildUnwirePlan', () => {
     assert.equal(partial.miseToml, null);
 
     const full = buildUnwirePlan(DEFAULT_CONFIG, dir, 'project', ['claude_code'], true, true);
-    assert.deepEqual(full.miseToml, { path: path.join(dir, 'mise.toml'), exists: true });
+    assert.deepEqual(full.miseToml, {
+      path: path.join(dir, 'mise.toml'),
+      exists: true,
+      userOwned: false,
+    });
   });
 });
 
@@ -259,7 +264,7 @@ describe('executeUnwire', () => {
   it('deletes mise.toml only when the plan requested it', async () => {
     const dir = tempDir('agentenv-unwire-exec-');
     const miseTomlPath = path.join(dir, 'mise.toml');
-    fs.writeFileSync(miseTomlPath, '# tools\n');
+    fs.writeFileSync(miseTomlPath, generateMiseToml(DEFAULT_CONFIG));
     const plan = buildUnwirePlan(DEFAULT_CONFIG, dir, 'project', ['codex_cli'], true, true);
 
     const result = await executeUnwire(dir, plan, { rtkInit: stubRtkInit });
@@ -267,6 +272,19 @@ describe('executeUnwire', () => {
     assert.equal(result.success, true);
     assert.equal(fs.existsSync(miseTomlPath), false);
     assert.ok(result.messages.some((m) => m.includes('Deleted') && m.includes('mise.toml')));
+  });
+
+  it('keeps a mise.toml that agentenv did not generate', async () => {
+    const dir = tempDir('agentenv-unwire-exec-');
+    const miseTomlPath = path.join(dir, 'mise.toml');
+    fs.writeFileSync(miseTomlPath, '[tools]\nnode = "22"\n');
+    const plan = buildUnwirePlan(DEFAULT_CONFIG, dir, 'project', ['codex_cli'], true, true);
+
+    const result = await executeUnwire(dir, plan, { rtkInit: stubRtkInit });
+
+    assert.equal(plan.miseToml?.userOwned, true);
+    assert.equal(fs.existsSync(miseTomlPath), true);
+    assert.ok(result.messages.some((m) => m.includes('Kept') && m.includes(miseTomlPath)));
   });
 
   it('reports a mise.toml that is already gone as nothing to delete', async () => {

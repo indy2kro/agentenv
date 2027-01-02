@@ -223,7 +223,7 @@ that held only that block); a comma-separated value (e.g.
 `--unwire-agents claude_code,codex_cli`) unwires just those agents and
 never touches the shared files, since other agents may still need them.
 Combine with `--delete-mise-toml` (full unwire only) to also remove the
-generated `mise.toml`. Mutually exclusive with `[tools...]`; supports
+generated `mise.toml` (a hand-written one is kept). Mutually exclusive with `[tools...]`; supports
 `--dry-run`, `--yes`, `--scope`, and `--json`
 (`{success, message, unwiredAgents, filesChanged, deletedMiseToml}`).
 

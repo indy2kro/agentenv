@@ -342,7 +342,9 @@ N/A).
   `<project-root>/mise.toml`. User scope writes mise's global
   `~/.config/mise/conf.d/agentenv.toml` (honoring `MISE_CONFIG_DIR` /
   `XDG_CONFIG_HOME`), so the tools resolve from every directory, not only
-  inside `~/.config/agentenv`.
+  inside `~/.config/agentenv`. agentenv owns this whole file: a hand-written
+  `mise.toml` already there is copied to `mise.toml.agentenv-backup` before it
+  is replaced. Keep your own tools and tasks in `mise.local.toml`.
 - `AGENTS.md` — repo-level instructions (the [AGENTS.md](https://agents.md)
   standard) for every enabled agent.
 - `CLAUDE.md` — Claude Code's project instructions.
