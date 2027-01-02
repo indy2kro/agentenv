@@ -444,6 +444,25 @@ direnv = false
     },
   );
 
+  it('reports wrongly typed settings instead of crashing on them', () => {
+    const { dir, env } = sandbox(
+      '[custom_tools]\nname = "x"\n[tier0]\ncheck_enabled = "no"\ngit_bash_path = 5\n',
+      noMiseEnv,
+    );
+    for (const args of [
+      ['status', '--json'],
+      ['apply', '--dry-run', '--json'],
+    ]) {
+      const result = run(args, dir, env);
+      assert.equal(result.status, 1, args.join(' '));
+      const json = JSON.parse(result.stdout);
+      const errors: string = (json.validation?.errors ?? json.errors).join('\n');
+      assert.match(errors, /custom_tools must be an array of tables/);
+      assert.match(errors, /tier0\.check_enabled must be true or false/);
+      assert.match(errors, /tier0\.git_bash_path must be a string/);
+    }
+  });
+
   it('rejects an invalid --scope value as a usage error on every scope-taking command', () => {
     for (const args of [
       ['apply', '--scope', 'usre'],
@@ -1147,3 +1166,20 @@ direnv = false
     assert.equal(run(['completion'], clean).status, 2);
   });
 });
+
+/** A temp project with this agentenv.toml, and an environment whose home is that directory too. */
+function sandbox(config: string, base: NodeJS.ProcessEnv): { dir: string; env: NodeJS.ProcessEnv } {
+  const dir = fs.realpathSync.native(
+    fs.mkdtempSync(path.join(os.tmpdir(), 'agentenv-contract-sandbox-')),
+  );
+  fs.writeFileSync(path.join(dir, 'agentenv.toml'), config);
+  const env = {
+    ...base,
+    HOME: dir,
+    USERPROFILE: dir,
+    XDG_CONFIG_HOME: path.join(dir, 'xdg'),
+    CLAUDE_CONFIG_DIR: path.join(dir, 'claude'),
+    CODEX_HOME: path.join(dir, 'codex'),
+  };
+  return { dir, env };
+}

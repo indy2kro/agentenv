@@ -168,7 +168,8 @@ check_enabled = true
 # agents too. "never" always just checks and reports.
 # mode = "auto"
 
-# Windows-specific: path to Git Bash (auto-detected if not set)
+# Windows-specific: path to Git Bash (auto-detected if not set). Only read from
+# your user config (~/.config/agentenv/agentenv.toml), never from a project file.
 # git_bash_path = "C:\\Program Files\\Git\\usr\\bin\\bash.exe"
 
 # macOS-specific: auto-install Homebrew GNU packages if BSD tools detected (future work)

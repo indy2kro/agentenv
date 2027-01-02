@@ -425,7 +425,9 @@ export async function gatherStatus(deps: StatusDeps = {}): Promise<StatusReport>
     };
   });
 
-  const customTools: StatusCustomTool[] = (config.custom_tools ?? []).map((tool) => {
+  const customTools: StatusCustomTool[] = (
+    Array.isArray(config.custom_tools) ? config.custom_tools : []
+  ).map((tool) => {
     const { status, drift } = customToolStatus(tool, exists);
     return { name: tool.name, status, drift };
   });

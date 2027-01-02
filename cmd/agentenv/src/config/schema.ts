@@ -1071,6 +1071,22 @@ export function validateConfig(config: AgentenvConfig): {
     }
   }
 
+  // Loaded from TOML, so the declared types are not guaranteed.
+  const tier0: Record<string, unknown> = { ...config.tier0 };
+  if (tier0.check_enabled !== undefined && typeof tier0.check_enabled !== 'boolean') {
+    errors.push(
+      `tier0.check_enabled must be true or false, got ${JSON.stringify(tier0.check_enabled)}`,
+    );
+  }
+  if (tier0.git_bash_path !== undefined && typeof tier0.git_bash_path !== 'string') {
+    errors.push(`tier0.git_bash_path must be a string, got ${JSON.stringify(tier0.git_bash_path)}`);
+  }
+
+  if (config.custom_tools !== undefined && !Array.isArray(config.custom_tools)) {
+    errors.push(
+      'custom_tools must be an array of tables: write [[custom_tools]], not [custom_tools]',
+    );
+  }
   if (Array.isArray(config.custom_tools)) {
     const seenNames = new Set<string>();
     for (const ct of config.custom_tools) {

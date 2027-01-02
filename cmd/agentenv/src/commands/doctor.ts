@@ -630,7 +630,9 @@ export function gatherDoctor(sectionFilter?: string, deps: GatherDoctorDeps = {}
     }),
   });
 
-  const installedCustom = (config.custom_tools ?? []).filter((tool) => tool.already_installed);
+  const installedCustom = (Array.isArray(config.custom_tools) ? config.custom_tools : []).filter(
+    (tool) => tool.already_installed,
+  );
   if (installedCustom.length > 0) {
     sections.push({
       title: `Custom tools (${installedCustom.length})`,
