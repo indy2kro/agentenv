@@ -78,7 +78,7 @@ function fakeRtkInit(): { fn: RtkInitFn; calls: RtkCall[] } {
     } else if (joined === '-g --agent windsurf') {
       fs.writeFileSync(path.join(cwd, 'RTK.md'), '# RTK (Windsurf)\n');
     } else if (joined === '--agent cline') {
-      fs.writeFileSync(path.join(cwd, 'RTK.md'), '# RTK (Cline CLI)\n');
+      fs.writeFileSync(path.join(cwd, '.clinerules'), '# RTK (Cline CLI)\n');
     } else if (joined === '-g --agent vibe') {
       fs.writeFileSync(path.join(cwd, 'RTK.md'), '# RTK (Mistral Vibe)\n');
     }

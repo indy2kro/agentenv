@@ -15,7 +15,8 @@ export class ClineAdapter extends RtkDelegationAdapter {
       label: 'Cline CLI',
       rtkFlags: RTK_INIT_FLAGS.cline,
       configDir: path.join(homeDir(), '.cline'),
-      expectedFile: 'RTK.md',
+      // rtk 0.49.0 writes .clinerules into the project dir, not RTK.md.
+      expectedFile: '.clinerules',
       projectOnly: true,
     });
   }

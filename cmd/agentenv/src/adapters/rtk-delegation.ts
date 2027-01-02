@@ -79,7 +79,7 @@ export async function uninstallViaRtk(
   if (!isScopedRtkUninstall(rtkFlags)) {
     result.message = rtkFlags.includes('-g')
       ? `${label}: rtk's global uninstall is not scoped to this agent (it would also remove your other agents' rtk wiring), so nothing was removed; run \`rtk init -g --uninstall\` yourself to remove all rtk wiring`
-      : `${label}: rtk cannot uninstall project-level wiring, so nothing was removed; delete the rtk block from RTK.md/AGENTS.md in the project by hand`;
+      : `${label}: rtk cannot uninstall project-level wiring, so nothing was removed; delete the rtk block from RTK.md, AGENTS.md or .clinerules in the project by hand`;
     return result;
   }
   const run = resolveRtkInit(config.rtkInit)([...rtkFlags, '--uninstall'], config.baseDir);

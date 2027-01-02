@@ -55,7 +55,7 @@ function fakeRtkInit(): { fn: RtkInitFn; calls: RtkCall[] } {
     } else if (joined === '-g --agent windsurf') {
       fs.writeFileSync(path.join(cwd, 'RTK.md'), '# RTK (Windsurf)\n');
     } else if (joined === '--agent cline') {
-      fs.writeFileSync(path.join(cwd, 'RTK.md'), '# RTK (Cline CLI)\n');
+      fs.writeFileSync(path.join(cwd, '.clinerules'), '# RTK (Cline CLI)\n');
     } else if (joined === '-g --agent vibe --auto-patch') {
       const home = process.env.HOME || process.env.USERPROFILE || '';
       fs.mkdirSync(path.join(home, '.vibe'), { recursive: true });
@@ -378,7 +378,8 @@ for (const [label, AdapterCtor, rtkFlags, configDirName] of [
         assert.equal(result.success, true);
         assert.ok(result.message.includes('rtk init'));
         assert.ok(fs.existsSync(path.join(home, configDirName)));
-        assert.ok(fs.existsSync(path.join(home, 'RTK.md')));
+        const written = label === 'Cline CLI' ? '.clinerules' : 'RTK.md';
+        assert.ok(fs.existsSync(path.join(home, written)));
         assert.deepEqual(rtk.calls, [{ args: rtkFlags, cwd: home }]);
         assert.equal(adapter.getName(), label);
       });

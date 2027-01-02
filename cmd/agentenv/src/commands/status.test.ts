@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
 import * as os from 'os';
 import * as path from 'path';
 import {
@@ -26,11 +27,10 @@ describe('status agent descriptors', () => {
     assert.equal(AGENT_CONFIG_FILES.gemini_cli.label, 'Gemini CLI');
     assert.equal(AGENT_CONFIG_FILES.cursor.label, 'Cursor');
     assert.equal(AGENT_CONFIG_FILES.cline.label, 'Cline CLI');
-    // cline is project-scoped (no -g) and genuinely writes RTK.md in baseDir.
-    assert.match(AGENT_CONFIG_FILES.cline.check('/proj'), /RTK\.md$/);
-    // gemini_cli (`-g --gemini`) writes GEMINI.md into its own global config
-    // dir, not RTK.md in baseDir (verified live).
-    assert.match(AGENT_CONFIG_FILES.gemini_cli.check('/proj'), /GEMINI\.md$/);
+    // Verified against rtk 0.49.0: cline gets its own rules file, and gemini_cli's
+    // hook lands in Gemini's global settings.
+    assert.match(AGENT_CONFIG_FILES.cline.check('/proj'), /\.clinerules$/);
+    assert.match(AGENT_CONFIG_FILES.gemini_cli.check('/proj'), /\.gemini[/\\]settings\.json$/);
     assert.doesNotMatch(AGENT_CONFIG_FILES.gemini_cli.check('/proj'), /^\/proj/);
     // cursor (`-g --agent cursor`) writes into the shared Claude Code
     // anchor (~/.claude/RTK.md), not baseDir (verified live).
@@ -391,9 +391,9 @@ describe('gatherStatus', () => {
           missingUtilities: [],
         }) as never,
       isAgentInstalled: () => true,
-      // Only the agent's own RTK.md is "missing" — generated files still
+      // Only the agent's own .clinerules is "missing" — generated files still
       // "exist" so this test isolates agent drift from generated-file drift.
-      fileExists: (file: string) => !file.endsWith('RTK.md'),
+      fileExists: (file: string) => !file.endsWith('.clinerules'),
       hasManagedMarker: () => true,
     });
     assert.equal(report.agents[0]?.installed, true);
@@ -861,5 +861,61 @@ describe('gatherStatus — custom tool paths', () => {
       hasManagedMarker: () => true,
     });
     assert.equal(report.customTools[0].drift, false, report.customTools[0].status);
+  });
+});
+
+describe('gatherStatus — whose wiring is it', () => {
+  const configured = async (files: Record<string, string>) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentenv-wiring-'));
+    for (const [name, content] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+      fs.writeFileSync(path.join(dir, name), content);
+    }
+    const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+    process.env.HOME = dir;
+    process.env.USERPROFILE = dir;
+    try {
+      const report = await gatherStatus({
+        findConfigPath: () => path.join(dir, 'agentenv.toml'),
+        loadConfig: () => ({ ...noopConfig, rtk: { enabled: true } }),
+        getEnabledAgents: () => ['codex_cli', 'gemini_cli', 'cline'],
+        isAgentInstalled: () => true,
+        detectShell: () =>
+          ({
+            isWindows: false,
+            isPosixCompatible: true,
+            currentShell: 'bash',
+            missingUtilities: [],
+          }) as never,
+      });
+      return report.agents.filter((agent) => agent.configured).map((agent) => agent.key);
+    } finally {
+      for (const [key, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  };
+
+  it("does not take the user's own files for rtk's", async () => {
+    const files = {
+      'AGENTS.md': '# Mine\n',
+      '.clinerules': 'Be nice.\n',
+      '.gemini/GEMINI.md': '# Mine\n',
+      '.gemini/settings.json': '{}',
+    };
+    assert.deepEqual(await configured(files), []);
+  });
+
+  it('tells Codex and Cline apart', async () => {
+    const codex = { 'RTK.md': '# RTK\n', 'AGENTS.md': '@RTK.md\n' };
+    const cline = { '.clinerules': '# RTK\nPrefix every shell command with `rtk`\n' };
+    assert.deepEqual(await configured(codex), ['codex_cli']);
+    assert.deepEqual(await configured(cline), ['cline']);
+  });
+
+  it("recognizes Gemini's rtk hook", async () => {
+    const settings = '{"hooks":{"BeforeTool":[{"hooks":[{"command":"rtk-hook-gemini.sh"}]}]}}';
+    assert.deepEqual(await configured({ '.gemini/settings.json': settings }), ['gemini_cli']);
   });
 });
