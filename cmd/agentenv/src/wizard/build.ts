@@ -18,6 +18,7 @@ import type {
   CustomTool,
   IntegrationsConfig,
 } from '../config/schema.js';
+import { isDeepStrictEqual } from 'node:util';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -197,6 +198,44 @@ export function buildConfigFromSelections(sel: WizardSelections): AgentenvConfig
       files: ['AGENTS.md', 'CLAUDE.md'],
     },
     advanced: sel.base?.advanced,
+  };
+}
+
+/**
+ * The part of a wizard result that belongs in an existing project file. The
+ * wizard shows settings inherited from the user config next to the file's own;
+ * one the user left as inherited stays unset in the file, so it is neither
+ * imposed on teammates nor frozen against later user-config changes.
+ */
+export function withoutInheritedSettings(
+  config: AgentenvConfig,
+  layered: AgentenvConfig,
+  file: AgentenvConfig,
+): AgentenvConfig {
+  const own = (value: unknown, inherited: unknown, inFile: unknown): boolean =>
+    !isDeepStrictEqual(value, inherited) || isDeepStrictEqual(inherited, inFile);
+  const ownFlags = <T extends object>(table: 'agents' | 'tools', flags: T | undefined): T =>
+    Object.fromEntries(
+      Object.entries(flags ?? {}).filter(([key, value]) => {
+        const flag = (source: AgentenvConfig): boolean =>
+          (source[table] as Record<string, unknown> | undefined)?.[key] === true;
+        return own(value, flag(layered), flag(file));
+      }),
+    ) as T;
+
+  return {
+    ...config,
+    agents: ownFlags('agents', config.agents),
+    tools: ownFlags('tools', config.tools),
+    rtk: {
+      ...config.rtk,
+      enabled: own(config.rtk?.enabled, layered.rtk?.enabled, file.rtk?.enabled)
+        ? config.rtk?.enabled
+        : undefined,
+    },
+    integrations: own(config.integrations, layered.integrations, file.integrations)
+      ? config.integrations
+      : undefined,
   };
 }
 

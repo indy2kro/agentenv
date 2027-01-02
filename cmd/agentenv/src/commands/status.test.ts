@@ -12,6 +12,7 @@ import {
 } from './status.js';
 import type { StatusJson, StatusReport } from './status.js';
 import { AGENT_KEYS } from '../config/schema.js';
+import type { AgentenvConfig } from '../config/schema.js';
 
 describe('status agent descriptors', () => {
   it('covers every agent key', () => {
@@ -704,5 +705,60 @@ describe('gatherStatus — project-only rtk wiring in user scope', () => {
 
   it('is still drift in project scope', async () => {
     assert.equal((await run('project')).agents[0]?.drift, true);
+  });
+});
+
+describe('gatherStatus — layered user config', () => {
+  const own: AgentenvConfig = {
+    scope: 'project',
+    agents: {},
+    tools: { bat: true },
+    tool_versions: { bat: '1.0.0' },
+    generate: { marker_start: '<!-- own -->', files: ['AGENTS.md'] },
+  };
+  const layered: AgentenvConfig = {
+    ...own,
+    tools: { bat: true, hadolint: true },
+    tool_versions: { bat: '2.0.0' },
+    generate: { marker_start: '<!-- user -->', files: ['AGENTS.md', 'CLAUDE.md'] },
+  };
+  const gather = () => {
+    const markers: Array<string | undefined> = [];
+    return gatherStatus({
+      findConfigPath: () => path.join(os.tmpdir(), 'repo', 'agentenv.toml'),
+      loadConfig: (_file, options) => (options?.layerUserConfig ? layered : own),
+      getInstalledToolState: () => ({}),
+      resolveBinary: () => null,
+      shimExists: () => false,
+      detectShell: () =>
+        ({
+          isWindows: false,
+          isPosixCompatible: true,
+          currentShell: 'bash',
+          missingUtilities: [],
+        }) as never,
+      fileExists: () => true,
+      hasManagedMarker: (_file, config) => {
+        markers.push(config.generate?.marker_start);
+        return true;
+      },
+    }).then((report) => ({ report, markers }));
+  };
+
+  it('points a tool only the user config enables at a user-scope apply', async () => {
+    const { report } = await gather();
+    const fix = (key: string) => report.tools.find((tool) => tool.key === key)?.fix;
+    assert.equal(fix('bat'), 'agentenv apply');
+    assert.equal(fix('hadolint'), 'agentenv apply --scope user');
+  });
+
+  it("checks committed files and pins against the project file's own settings", async () => {
+    const { report, markers } = await gather();
+    assert.deepEqual(
+      report.generated.map((entry) => entry.label),
+      ['mise.toml', 'AGENTS.md'],
+    );
+    assert.deepEqual(markers, ['<!-- own -->']);
+    assert.equal(report.tools.find((tool) => tool.key === 'bat')?.pinned, '1.0.0');
   });
 });

@@ -401,8 +401,11 @@ export function gatherDoctor(sectionFilter?: string, deps: GatherDoctorDeps = {}
   ];
 
   let config;
+  // Without the user layer: what apply generates the committed files from.
+  let fileConfig;
   try {
     config = loadConfigFn(configPath, { layerUserConfig: true });
+    fileConfig = loadConfigFn(configPath);
   } catch (error) {
     configItems.push({
       status: 'fail',
@@ -459,11 +462,12 @@ export function gatherDoctor(sectionFilter?: string, deps: GatherDoctorDeps = {}
         item.detail = 'not managed by mise; install manually if you want it';
       } else if (status === 'missing') {
         item.status = 'fail';
-        item.detail =
-          scope === 'user'
-            ? 'not on PATH — run `agentenv apply --scope user`'
-            : 'not on PATH — run `mise install` in this project';
-        item.fix = scope === 'user' ? 'agentenv apply --scope user' : 'agentenv apply';
+        // A tool only the user config enables is installed from there.
+        const userScope = scope === 'user' || fileConfig.tools?.[key] !== true;
+        item.detail = userScope
+          ? 'not on PATH — run `agentenv apply --scope user`'
+          : 'not on PATH — run `mise install` in this project';
+        item.fix = userScope ? 'agentenv apply --scope user' : 'agentenv apply';
       }
       toolItems.push(item);
     }
@@ -574,10 +578,10 @@ export function gatherDoctor(sectionFilter?: string, deps: GatherDoctorDeps = {}
   // to see a stripped managed block or a missing custom binary too.
   const baseDir = config.scope === 'user' ? userConfigDirFn() : path.dirname(configPath);
   const applyFix = config.scope === 'user' ? 'agentenv apply --scope user' : 'agentenv apply';
-  const marker = config.generate?.marker_start ?? '<!-- agentenv-managed-start -->';
+  const marker = fileConfig.generate?.marker_start ?? '<!-- agentenv-managed-start -->';
   const generated: Array<{ label: string; file: string; managed: boolean }> = [
     { label: 'mise.toml', file: miseTomlPathFor(config.scope, baseDir), managed: false },
-    ...requestedInstructionFiles(config).map((name) => ({
+    ...requestedInstructionFiles(fileConfig).map((name) => ({
       label: name,
       file: path.join(baseDir, name),
       managed: true,

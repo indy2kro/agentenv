@@ -142,8 +142,11 @@ export async function doUpdate(
   if (!json) printConfigPath(configPath);
 
   let config: AgentenvConfig;
+  // Without the user layer: the tools this file's own mise.toml declares.
+  let fileConfig: AgentenvConfig;
   try {
     config = loadConfigFn(configPath, { layerUserConfig: true });
+    fileConfig = loadConfigFn(configPath);
   } catch (error) {
     logErr(error instanceof Error ? error.message : String(error));
     finish(false);
@@ -224,7 +227,7 @@ export async function doUpdate(
         if (!trust.success) failed = true;
       }
 
-      const targets = getUpgradeableTools(config);
+      const targets = getUpgradeableTools(fileConfig);
       if (targets.length === 0) {
         log('  No upgradeable tools: everything enabled is pinned to a version.');
       } else {
@@ -281,7 +284,7 @@ export async function doUpdate(
           }
         }
 
-        const availability = verifyToolAvailabilityFn(config, {
+        const availability = verifyToolAvailabilityFn(fileConfig, {
           cwd: scopeDir,
           miseTomlPath,
         });
@@ -410,7 +413,7 @@ export function watchMiseToml(
         console.log(`\nDetected change in ${resolvedPath}, running mise up...`);
         let config: AgentenvConfig;
         try {
-          config = loadConfig(configPath, { layerUserConfig: true });
+          config = loadConfig(configPath);
         } catch (error) {
           console.error(
             `  Could not re-read ${configPath}: ${error instanceof Error ? error.message : String(error)}`,

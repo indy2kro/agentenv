@@ -298,8 +298,11 @@ export async function gatherStatus(deps: StatusDeps = {}): Promise<StatusReport>
   }
 
   let config: AgentenvConfig;
+  // Without the user layer: what apply generates the committed files from.
+  let fileConfig: AgentenvConfig;
   try {
     config = (deps.loadConfig ?? loadConfig)(configPath, { layerUserConfig: true });
+    fileConfig = (deps.loadConfig ?? loadConfig)(configPath);
   } catch (error) {
     const scope = scopeFromConfigPath(configPath);
     const report: StatusReport = {
@@ -388,7 +391,10 @@ export async function gatherStatus(deps: StatusDeps = {}): Promise<StatusReport>
     }
     const miseName = MISE_TOOL_NAMES[key] || key;
     const state = installedState[miseName];
-    const pinned = config.tool_versions?.[key] ?? PINNED_TOOL_VERSIONS[miseName] ?? null;
+    // A tool only the user config enables is declared (and pinned) there.
+    const declaredHere = fileConfig.tools?.[key] === true;
+    const pins = (declaredHere ? fileConfig : config).tool_versions;
+    const pinned = pins?.[key] ?? PINNED_TOOL_VERSIONS[miseName] ?? null;
     const installedVersions = state?.versions ?? [];
     const installed =
       hasVersionData && installedVersions.length > 0
@@ -408,7 +414,9 @@ export async function gatherStatus(deps: StatusDeps = {}): Promise<StatusReport>
       drift: resolution === 'missing' || versionDrift,
       pinned,
       installed,
-      ...(resolution === 'missing' || versionDrift ? { fix: applyFix } : {}),
+      ...(resolution === 'missing' || versionDrift
+        ? { fix: declaredHere ? applyFix : 'agentenv apply --scope user' }
+        : {}),
     };
   });
 
@@ -417,7 +425,7 @@ export async function gatherStatus(deps: StatusDeps = {}): Promise<StatusReport>
     return { name: tool.name, status, drift };
   });
 
-  const requestedFiles = requestedInstructionFiles(config);
+  const requestedFiles = requestedInstructionFiles(fileConfig);
   // In user scope apply also writes each enabled agent's own instruction file
   // (e.g. ~/.claude/CLAUDE.md), the ones the agents actually load.
   const home = homeDir();
@@ -443,7 +451,7 @@ export async function gatherStatus(deps: StatusDeps = {}): Promise<StatusReport>
     const generatedExists = exists(file);
     const managed =
       generatedExists &&
-      (markerCheck ? (deps.hasManagedMarker ?? hasManagedMarker)(file, config) : true);
+      (markerCheck ? (deps.hasManagedMarker ?? hasManagedMarker)(file, fileConfig) : true);
     return {
       label,
       exists: generatedExists,

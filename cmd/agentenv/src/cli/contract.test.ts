@@ -966,6 +966,29 @@ direnv = false
     );
   });
 
+  it('uninstall only targets what the project file declares, not user-layer tools', () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'agentenv-uninstall-home-'));
+    const userDir = path.join(home, '.config', 'agentenv');
+    fs.mkdirSync(userDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(userDir, 'agentenv.toml'),
+      'scope = "user"\n[tools]\nhadolint = true\n',
+    );
+    const env: NodeJS.ProcessEnv = { ...noMiseEnv, HOME: home, USERPROFILE: home };
+    delete env.XDG_CONFIG_HOME;
+    const projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentenv-uninstall-project-'));
+    fs.writeFileSync(
+      path.join(projectDir, 'agentenv.toml'),
+      'scope = "project"\n[tools]\nbat = true\n',
+    );
+
+    const all = run(['uninstall', '--dry-run'], projectDir, env);
+    assert.match(all.stdout, /bat/);
+    assert.doesNotMatch(all.stdout, /hadolint/);
+    const named = run(['uninstall', 'hadolint', '--dry-run'], projectDir, env);
+    assert.equal(named.status, 2);
+  });
+
   it('rejects an unknown apply --only step as a usage error', () => {
     const result = run(['apply', '--only', 'bogus', '--skip-mise-install'], clean);
     assert.equal(result.status, 2);

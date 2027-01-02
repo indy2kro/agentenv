@@ -440,3 +440,56 @@ describe('runConfigWizard — editing an existing config', () => {
     }
   });
 });
+
+describe('runConfigWizard — layered user config', () => {
+  it('applies user-layer choices but does not save them into the project file', async () => {
+    const own: AgentenvConfig = {
+      ...DEFAULT_CONFIG,
+      agents: { claude_code: true },
+      tools: { ripgrep: true },
+    };
+    const layered: AgentenvConfig = {
+      ...own,
+      agents: { claude_code: true, copilot: true },
+      tools: { ripgrep: true, hadolint: true, trivy: true },
+      rtk: { ...own.rtk, enabled: false },
+      integrations: { superpowers: { enabled: true } },
+    };
+    const { deps } = fakePrompts({
+      ...HAPPY_PATH_ANSWERS,
+      'Select agents:': ['claude_code', 'copilot'],
+      // hadolint kept from the user layer, trivy turned off, jq turned on.
+      'Select tools (Tiers 1-3):': ['ripgrep', 'hadolint', 'jq'],
+      'Enable rtk command rewriting?': false,
+      'Enable the optional Superpowers integration for Claude Code? (installs a third-party plugin via `claude plugin install`)': true,
+      'Allow Superpowers to register its SessionStart hook for Claude Code?': false,
+      'Allow the optional Superpowers visual companion to make external requests?': false,
+      'Confirm enabling Superpowers with these settings?': false,
+    });
+    let applied: AgentenvConfig | undefined;
+    let saved: AgentenvConfig | null | undefined;
+    await withCapturedOutput(() =>
+      runConfigWizard(
+        baseDeps({
+          ...deps,
+          findConfigPath: () => path.join(os.tmpdir(), 'agentenv-wizard-layer', 'agentenv.toml'),
+          loadConfig: (_file, options) => (options?.layerUserConfig ? layered : own),
+          saveAndApply: async (config, _file, applyDeps) => {
+            applied = config;
+            saved = applyDeps?.persistConfig;
+          },
+        }),
+      ),
+    );
+
+    assert.equal(applied?.tools?.hadolint, true);
+    assert.equal(applied?.agents?.copilot, true);
+    assert.equal(saved?.tools?.hadolint, undefined);
+    assert.equal(saved?.agents?.copilot, undefined);
+    assert.equal(saved?.rtk?.enabled, undefined);
+    assert.equal(saved?.integrations, undefined);
+    assert.equal(saved?.tools?.trivy, false);
+    assert.equal(saved?.tools?.jq, true);
+    assert.equal(saved?.tools?.ripgrep, true);
+  });
+});

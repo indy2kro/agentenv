@@ -36,7 +36,9 @@ Layering applies to what happens on *your machine*: which agents get wired and
 which tools are checked. The files meant to be committed (`mise.toml`,
 `AGENTS.md`, `CLAUDE.md`) are generated from the project file and agentenv's
 defaults only, so they read the same for every teammate regardless of their
-personal user config.
+personal user config. `uninstall` and `update` work on that `mise.toml`, so they
+leave tools that only your user config enables alone (use `--scope user` for
+those), and the wizard doesn't copy inherited settings into the project file.
 
 ## Getting started
 

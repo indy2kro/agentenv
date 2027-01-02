@@ -7,6 +7,7 @@ import { verifySummaryLine, toolAvailabilityLine, miseActivationHint } from '../
 import type { ToolAvailability } from '../toolchain/mise.js';
 import { doUpdate, watchAgentenvConfig, watchMiseToml } from './update.js';
 import type { UpdateDeps } from './update.js';
+import type { AgentenvConfig } from '../config/schema.js';
 
 describe('update verify rendering', () => {
   it('renders a spaces-safe path and a single hint for mixed resolvability', () => {
@@ -672,5 +673,36 @@ describe('watchMiseToml — paused while a re-apply writes mise.toml', () => {
       watcher?.close();
       console.log = originalLog;
     }
+  });
+});
+
+describe('doUpdate — layered user config', () => {
+  it("upgrades and verifies only the tools in the config file's own mise.toml", async () => {
+    const dir = tempConfig('scope = "project"\n');
+    fs.writeFileSync(path.join(dir, 'mise.toml'), '[tools]\n');
+    const own: AgentenvConfig = { scope: 'project', agents: {}, tools: { bat: true } };
+    const layered: AgentenvConfig = { ...own, tools: { bat: true, hadolint: true } };
+    let upgraded: string[] = [];
+    let verified: AgentenvConfig | undefined;
+    await withCwd(dir, () =>
+      withCapturedConsole(() =>
+        doUpdate(
+          { tools: true },
+          happyDeps({
+            loadConfig: (_file, options) => (options?.layerUserConfig ? layered : own),
+            runMiseUpgrade: async (targets) => {
+              upgraded = targets;
+              return { success: true, stdout: '', stderr: '', exitCode: 0 };
+            },
+            verifyToolAvailability: (config) => {
+              verified = config;
+              return [];
+            },
+          }),
+        ),
+      ),
+    );
+    assert.deepEqual(upgraded, ['bat']);
+    assert.equal(verified?.tools?.hadolint, undefined);
   });
 });

@@ -14,6 +14,7 @@ import {
   promptPageSize,
   shouldPreCheckAgent,
   toolChoices,
+  withoutInheritedSettings,
 } from '../wizard/build.js';
 import {
   getMiseVersion,
@@ -346,5 +347,10 @@ export async function runConfigWizard(deps: WizardDeps = {}): Promise<void> {
     return;
   }
 
-  await saveAndApplyFn(config, file, { successMessage: 'Configuration applied successfully!' });
+  await saveAndApplyFn(config, file, {
+    successMessage: 'Configuration applied successfully!',
+    ...(scope === 'project' && file === foundConfig && fileConfig
+      ? { persistConfig: withoutInheritedSettings(config, existing, fileConfig) }
+      : {}),
+  });
 }

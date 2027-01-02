@@ -444,6 +444,7 @@ async function doUnwireAgents(
   options: UninstallCommandOptions,
   configPath: string,
   config: AgentenvConfig,
+  fileConfig: AgentenvConfig,
   json: boolean,
   fail: (message: string, exitCode?: 1 | 2) => void,
   startedAt: number,
@@ -490,7 +491,7 @@ async function doUnwireAgents(
   const scope: ScopeValue = config.scope ?? 'project';
   const baseDir = baseDirForConfig(configPath, scope);
   const plan = buildUnwirePlan(
-    config,
+    fileConfig,
     baseDir,
     scope,
     agents,
@@ -599,9 +600,13 @@ export async function doUninstall(options: UninstallCommandOptions): Promise<voi
   }
   if (!json) printConfigPath(configPath);
 
+  // `config` is what is wired on this machine; `fileConfig`, without the user
+  // layer, is what this file's own mise.toml and instruction files hold.
   let config: AgentenvConfig;
+  let fileConfig: AgentenvConfig;
   try {
     config = loadConfig(configPath, { layerUserConfig: true });
+    fileConfig = loadConfig(configPath);
   } catch (error) {
     fail(error instanceof Error ? error.message : String(error));
     return;
@@ -616,7 +621,7 @@ export async function doUninstall(options: UninstallCommandOptions): Promise<voi
   if (!json) reportValidation(report, 'Configuration invalid — not applying.');
 
   if (options.unwireAgents !== undefined) {
-    await doUnwireAgents(options, configPath, config, json, fail, startedAt);
+    await doUnwireAgents(options, configPath, config, fileConfig, json, fail, startedAt);
     return;
   }
   if (options.deleteMiseToml) {
@@ -628,7 +633,7 @@ export async function doUninstall(options: UninstallCommandOptions): Promise<voi
 
   // 2. Argument validation runs immediately after config resolution, before
   //    confirmation, the mise gate, or any uninstall.
-  const targets = calculateUninstallTargets(config);
+  const targets = calculateUninstallTargets(fileConfig);
   const { matched, unknown } = resolveToolArgs(options.tools ?? [], targets);
   if (unknown.length > 0) {
     const message = `Unknown tool(s) to uninstall: ${unknown.join(', ')}`;
@@ -784,7 +789,7 @@ export const uninstallCommand = new Command()
   )
   .argument(
     '[tools...]',
-    'specific tools to uninstall (config key, binary name, or mise name); default: all enabled',
+    'specific tools to uninstall (config key, binary name, or mise name); default: all this config file enables',
   )
   .option('--yes', 'skip the confirmation prompt (required when non-interactive)')
   .option('--dry-run', 'print what would be uninstalled without changing anything')

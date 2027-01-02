@@ -858,3 +858,47 @@ describe('gatherDoctor — an enabled agent that is not installed', () => {
     assert.equal(installed?.fix, undefined);
   });
 });
+
+describe('gatherDoctor — layered user config', () => {
+  it('checks committed files against the project file and repairs user-layer tools in user scope', () => {
+    const own: AgentenvConfig = {
+      scope: 'project',
+      agents: {},
+      tools: { bat: true },
+      generate: { marker_start: '<!-- own -->', files: ['AGENTS.md'] },
+    };
+    const layered: AgentenvConfig = {
+      ...own,
+      tools: { bat: true, hadolint: true },
+      generate: { marker_start: '<!-- user -->', files: ['AGENTS.md', 'CLAUDE.md'] },
+    };
+    const sections = gatherDoctor(undefined, {
+      detectShell: () =>
+        ({ isWindows: false, currentShell: 'bash', missingUtilities: [] }) as never,
+      platform: 'linux',
+      existsSync: () => true,
+      readFileSync: (() => '<!-- own -->') as never,
+      isMiseInstalled: () => true,
+      getMiseVersion: () => '1',
+      shimsDirOnPath: () => true,
+      findShadowedShims: () => [],
+      findConfigPath: () => path.join(os.tmpdir(), 'repo', 'agentenv.toml'),
+      loadConfig: (_file, options) => (options?.layerUserConfig ? layered : own),
+      getInstalledToolState: () => ({}),
+      toolAvailabilityClassification: () => 'missing',
+    });
+    const items = (title: string) => sections.find((s) => s.title.startsWith(title))?.items ?? [];
+
+    assert.deepEqual(
+      items('Generated files').map((item) => [item.label, item.status]),
+      [
+        ['mise.toml', 'ok'],
+        ['AGENTS.md', 'ok'],
+      ],
+    );
+    assert.deepEqual(
+      items('Tools').map((item) => item.fix),
+      ['agentenv apply', 'agentenv apply --scope user'],
+    );
+  });
+});
