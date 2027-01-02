@@ -1,6 +1,6 @@
 # Improvement Backlog — 2027-01-02
 
-Target: 40 · Found: 48 deduplicated items · Completed: 4/48
+Target: 40 · Found: 48 deduplicated items · Completed: 5/48
 
 > **How to use this document — read before implementing anything.**
 > As you finish each item, change `- [ ]` to `- [x]`, append ` ✅ <commit-sha>`,
@@ -49,7 +49,7 @@ Each item is counted once, under the area of its first reference.
 
 ## Cross-cutting sweeps   (SWEEP-NN)
 
-- [ ] **SWEEP-01** [bug] Decide per command whether the user-layered config or the project file applies, and use the project file wherever the target is the project's own `mise.toml` — `commands/uninstall.ts:594,621`, `commands/update.ts:146,227,284,420`, `commands/status.ts:302,372,420`, `commands/doctor.ts:405,577`, `commands/wizard.ts:97,125,132,257` · effort M · impact high
+- [x] **SWEEP-01** [bug] Decide per command whether the user-layered config or the project file applies, and use the project file wherever the target is the project's own `mise.toml` — `commands/uninstall.ts:594,621`, `commands/update.ts:146,227,284,420`, `commands/status.ts:302,372,420`, `commands/doctor.ts:405,577`, `commands/wizard.ts:97,125,132,257` · effort M · impact high ✅ 39574e3
   **Reproduced** for `uninstall` and `status`: with `hadolint` enabled only in the user config, a bare `uninstall` in a project plans to remove it, and `status` lists it although the project's `mise.toml` doesn't declare it. `docs/configuration.md` says layering deliberately covers agent wiring and tool checks, so keep that. But uninstall and update targets should come from the file, a layered-only tool needs `apply --scope user` as its `fix`, and the wizard must not save user-layer choices into the project file.
 - [ ] **SWEEP-02** [bug] Treat mise-sourced `custom_tools` like catalog tools when verifying, upgrading and reporting — `toolchain/mise.ts:660-664,1122-1144`, `commands/status.ts:243-246`, `commands/doctor.ts:615` · effort M · impact med
   **Reproduced** for upgrades: `getUpgradeableTools` leaves them out. A failed install also shows no drift in `status` and isn't mentioned by `doctor`, although `docs/configuration.md` promises "installed and verified like a catalog tool".
