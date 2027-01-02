@@ -1,6 +1,6 @@
 # Improvement Backlog — 2027-01-02
 
-Target: 40 · Found: 48 deduplicated items · Completed: 11/48
+Target: 40 · Found: 48 deduplicated items · Completed: 12/48
 
 > **How to use this document — read before implementing anything.**
 > As you finish each item, change `- [ ]` to `- [x]`, append ` ✅ <commit-sha>`,
@@ -82,7 +82,7 @@ Each item is counted once, under the area of its first reference.
   **Reproduced** for mise: `[settings] # mine` got a second `[settings]`, which is invalid TOML in the global mise config. The Codex `[windows]` editor uses the same exact match. Share one header matcher.
 - [x] **BUG-10** `apply` replaces a `shims_dir` the user set in the global mise config — `toolchain/mise.ts:223-230,442-461` · effort S · impact med ✅ 49a478b
   **Reproduced**. Only the `MISE_SHIMS_DIR` environment variable is honored. Read the configured value first and use it as the shims directory.
-- [ ] **BUG-11** A per-OS `version` table on a custom tool is reduced to the current OS when the config is saved — `config/schema.ts:861-873,566` · effort S · impact med
+- [x] **BUG-11** A per-OS `version` table on a custom tool is reduced to the current OS when the config is saved — `config/schema.ts:861-873,566` · effort S · impact med ✅ 3f787b6
   **Reproduced**. The format is documented, so one `agentenv add` on Windows removes the macOS and Linux pins for the whole team.
 - [ ] **BUG-12** `--scope project` only looks in the current directory in `apply`, `update`, `uninstall`, `add` and `remove` — `commands/apply.ts:640`, `commands/update.ts:126`, `commands/uninstall.ts:578`, `commands/config-edit.ts:158` · effort S · impact med
   **Reproduced** with `apply`: from a subdirectory it fails with "No agentenv.toml found", while `status --scope project` finds the parent's file as documented. Share one resolver.
