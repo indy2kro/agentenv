@@ -16,11 +16,13 @@ import {
   validateConfig,
   type AgentenvConfig,
 } from '../config/schema.js';
+import { setTomlValues } from '../config/toml-edit.js';
 import { configFilePath, findConfigPath, parseScopeFlag } from '../config/scopes.js';
 import type { ScopeValue } from '../config/scopes.js';
 import { applyConfiguration, buildApplyJsonResult } from './apply.js';
 import { saveAndApply } from './setup.js';
 import { renderLogo, setQuietEnabled } from '../ui/output.js';
+import { writeFileWithVerify } from '../utils/fs-retry.js';
 import { printConfigPath, printResult, reportValidation } from '../ui/report.js';
 
 export type ConfigEditKind = 'tool' | 'agent';
@@ -114,6 +116,28 @@ export function applyConfigEdit(config: AgentenvConfig, plan: ConfigEditPlan): A
     bucket[change.key] = change.to;
   }
   return next;
+}
+
+/**
+ * Write a plan to the config file by editing only the keys it changes: a full
+ * save would drop the user's comments and spell out every default, and those
+ * defaults would then override the user-level config. Falls back to that full
+ * save of `next` when the file can't be edited in place.
+ */
+function saveConfigEdit(next: AgentenvConfig, configPath: string, plan: ConfigEditPlan): boolean {
+  const table = { agent: 'agents', tool: 'tools', pin: 'tool_versions' } as const;
+  const edited = setTomlValues(
+    fs.readFileSync(configPath, 'utf-8'),
+    plan.changes.map((change) => ({
+      table: table[change.kind],
+      key: change.key,
+      value: change.to,
+    })),
+  );
+  if (edited === null) return saveConfig(next, configPath);
+  const result = writeFileWithVerify(configPath, edited);
+  if (!result.success) throw new Error(`Failed to save config: ${result.message}`);
+  return true;
 }
 
 function changeLine(change: ConfigEditChange): string {
@@ -232,7 +256,7 @@ async function doConfigEdit(
   const persisted = applyConfigEdit(fileConfig, plan);
 
   if (options.apply === false) {
-    saveConfig(persisted, configPath);
+    saveConfigEdit(persisted, configPath, plan);
     const message = `Updated ${plan.changes.length} setting(s)`;
     if (json) {
       printJson({
@@ -256,7 +280,7 @@ async function doConfigEdit(
   }
 
   if (json) {
-    saveConfig(persisted, configPath);
+    saveConfigEdit(persisted, configPath, plan);
     const baseDir = path.dirname(configPath);
     const result = await applyConfiguration(nextConfig, baseDir, {
       skipMiseInstall: options.skipMiseInstall,
@@ -276,6 +300,7 @@ async function doConfigEdit(
   console.log(plan.changes.map(changeLine).join('\n'));
   await saveAndApply(nextConfig, configPath, {
     persistConfig: persisted,
+    saveConfig: (next, file) => saveConfigEdit(next, file, plan),
     startedAt,
     successMessage: `Updated ${plan.changes.length} setting(s) and applied`,
     skipMiseInstall: options.skipMiseInstall,

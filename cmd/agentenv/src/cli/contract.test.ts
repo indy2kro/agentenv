@@ -840,6 +840,34 @@ direnv = false
       assert.match(fs.readFileSync(path.join(dir, 'agentenv.toml'), 'utf-8'), /yq = true/);
     });
 
+    it('changes only the edited key, with and without --json or an apply', () => {
+      const toml = (bat: boolean): string =>
+        `# Team config\nscope = "project"\n\n[agents]\nclaude_code = false\ncodex_cli = false\n\n[tools]\njq = true # scripts\nbat = ${bat}\n`;
+      for (const flags of [
+        ['--no-apply'],
+        ['--no-apply', '--json'],
+        ['--skip-mise-install'],
+        ['--skip-mise-install', '--json'],
+      ]) {
+        const dir = project(toml(false));
+        run(['add', 'bat', ...flags], dir, shellEnv);
+        assert.equal(
+          fs.readFileSync(path.join(dir, 'agentenv.toml'), 'utf-8'),
+          toml(true),
+          flags.join(' '),
+        );
+      }
+    });
+
+    it('does not spell out defaults that would override the user config', () => {
+      const dir = project('scope = "project"\n');
+      run(['add', 'bat', '--no-apply'], dir, shellEnv);
+      assert.equal(
+        fs.readFileSync(path.join(dir, 'agentenv.toml'), 'utf-8'),
+        'scope = "project"\n\n[tools]\nbat = true\n',
+      );
+    });
+
     it('remove --no-apply disables a tool', () => {
       const dir = project(base);
       assert.equal(run(['remove', 'jq', '--no-apply'], dir, shellEnv).status, 0);

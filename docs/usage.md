@@ -239,7 +239,9 @@ Non-interactive config edits: flip tool/agent booleans in `agentenv.toml`
 and (by default) re-apply, without the TTY-only wizard or hand-editing
 TOML — the likeliest way an AI agent enables a tool or agent for itself.
 Items are config keys (e.g. `ripgrep`, `claude_code`), not binary/mise
-names. An item already at the target value is a silent no-op.
+names. An item already at the target value is a silent no-op. Only the
+changed keys are edited: comments, layout and settings you left unset stay as
+they are.
 
 ```sh
 agentenv add jq claude_code           # enable, then apply

@@ -67,6 +67,8 @@ export interface SaveAndApplyDeps {
    * wants: don't touch it, so its comments and layering survive.
    */
   persistConfig?: AgentenvConfig | null;
+  /** How to write `persistConfig`; defaults to a full save of the file. */
+  saveConfig?: typeof saveConfig;
   /** JSON mode: don't stream raw mise output onto stdout (it would corrupt the document). */
   json?: boolean;
   /**
@@ -101,7 +103,7 @@ export async function saveAndApply(
     console.log(`Using existing configuration: ${file} (left unchanged)\n`);
   } else {
     const existed = fs.existsSync(file);
-    const changed = saveConfig(toSave, file);
+    const changed = (deps.saveConfig ?? saveConfig)(toSave, file);
     if (!changed) console.log(`Configuration already up to date: ${file} (left unchanged)\n`);
     else if (existed) console.log(`Updated configuration: ${file}\n`);
     else console.log(`Saved configuration: ${file}\n`);
