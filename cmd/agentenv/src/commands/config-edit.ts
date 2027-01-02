@@ -22,6 +22,7 @@ import type { ScopeValue } from '../config/scopes.js';
 import { applyConfiguration, buildApplyJsonResult } from './apply.js';
 import { saveAndApply } from './setup.js';
 import { renderLogo, setQuietEnabled } from '../ui/output.js';
+import { theme } from '../ui/theme.js';
 import { writeFileWithVerify } from '../utils/fs-retry.js';
 import { printConfigPath, printResult, reportValidation } from '../ui/report.js';
 
@@ -146,6 +147,20 @@ function changeLine(change: ConfigEditChange): string {
   return `  ${change.kind} ${change.key}: ${change.from} -> ${change.to}`;
 }
 
+/** `remove <agent>` only edits the config, so say what it leaves behind and how to remove that. */
+function leftoverWiringNote(
+  plan: ConfigEditPlan,
+  scope: ScopeValue | undefined,
+): string | undefined {
+  const agents = plan.changes
+    .filter((change) => change.kind === 'agent' && !change.to)
+    .map((change) => change.key)
+    .join(',');
+  if (agents === '') return undefined;
+  const command = `agentenv uninstall --unwire-agents ${agents}${scope ? ` --scope ${scope}` : ''}`;
+  return `Hooks and instructions already set up for ${agents} stay in place. To remove them, run \`${command}\`.`;
+}
+
 interface ConfigEditOptions {
   scope?: ScopeValue;
   dryRun?: boolean;
@@ -224,6 +239,12 @@ async function doConfigEdit(
     return;
   }
 
+  const note = leftoverWiringNote(plan, options.scope);
+  if (note) report.warnings.push(note);
+  const printNote = (): void => {
+    if (note) console.log(theme.warn(note));
+  };
+
   if (options.dryRun) {
     if (json) {
       printJson({
@@ -236,6 +257,7 @@ async function doConfigEdit(
       });
     } else {
       console.log(plan.changes.map(changeLine).join('\n'));
+      printNote();
       printResult('warn', 'Dry run complete', 'no changes were made', Date.now() - startedAt);
     }
     return;
@@ -261,6 +283,7 @@ async function doConfigEdit(
       });
     } else {
       console.log(plan.changes.map(changeLine).join('\n'));
+      printNote();
       printResult(
         'ok',
         message,
@@ -297,6 +320,7 @@ async function doConfigEdit(
     successMessage: `Updated ${plan.changes.length} setting(s) and applied`,
     skipMiseInstall: options.skipMiseInstall,
   });
+  printNote();
 }
 
 function registerConfigEditFlags(command: Command): Command {

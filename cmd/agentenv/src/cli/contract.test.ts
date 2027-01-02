@@ -371,6 +371,24 @@ direnv = false
     }
   });
 
+  it('remove <agent> says the existing wiring stays and how to remove it', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentenv-remove-agent-'));
+    fs.writeFileSync(
+      path.join(dir, 'agentenv.toml'),
+      'scope = "project"\n[agents]\nclaude_code = true\ncodex_cli = true\n[tools]\njq = true\n',
+    );
+    const command = /agentenv uninstall --unwire-agents claude_code,codex_cli/;
+    const args = ['remove', 'claude_code', 'codex_cli'];
+
+    const preview = run([...args, '--dry-run'], dir, noMiseEnv);
+    assert.match(preview.stdout, command);
+    const json = JSON.parse(run([...args, '--no-apply', '--json'], dir, noMiseEnv).stdout);
+    assert.match(json.warnings.join('\n'), command);
+
+    const tool = run(['remove', 'jq', '--dry-run'], dir, noMiseEnv);
+    assert.doesNotMatch(tool.stdout, /unwire-agents/);
+  });
+
   it('rejects an invalid --scope value as a usage error on every scope-taking command', () => {
     for (const args of [
       ['apply', '--scope', 'usre'],
