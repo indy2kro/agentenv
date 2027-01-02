@@ -248,16 +248,13 @@ function customToolStatus(
 
 function tier0Report(shell: ShellInfo, enabledAgents: AgentKey[], deps: StatusDeps): Tier0Report {
   const isWindows = shell.isWindows;
-  const shellHome = homeDir();
   const agentChecks =
     isWindows === true
       ? enabledAgents.map((agent) => ({
           agent,
           label: AGENT_CONFIG_FILES[agent]?.label ?? agent,
-          needsFix: (deps.checkAgentShellConfiguration ?? checkAgentShellConfiguration)(
-            agent,
-            shellHome,
-          ).needsFix,
+          needsFix: (deps.checkAgentShellConfiguration ?? checkAgentShellConfiguration)(agent)
+            .needsFix,
         }))
       : [];
   return {

@@ -822,3 +822,55 @@ describe('Codex config with comments on its table headers', () => {
     assert.equal(fs.readFileSync(file, 'utf-8'), original);
   });
 });
+
+describe('Tier 0 with relocated agent config dirs', () => {
+  const withDirs = (
+    run: (files: Record<'claude_code' | 'codex_cli' | 'opencode', string>) => void,
+  ) => {
+    const root = tempHome();
+    const env: Record<string, string> = {
+      HOME: path.join(root, 'home'),
+      USERPROFILE: path.join(root, 'home'),
+      CLAUDE_CONFIG_DIR: path.join(root, 'claude'),
+      CODEX_HOME: path.join(root, 'codex'),
+      XDG_CONFIG_HOME: path.join(root, 'xdg'),
+    };
+    const saved = Object.keys(env).map((key) => [key, process.env[key]] as const);
+    Object.assign(process.env, env);
+    try {
+      run({
+        claude_code: path.join(root, 'claude', 'settings.json'),
+        codex_cli: path.join(root, 'codex', 'config.toml'),
+        opencode: path.join(root, 'xdg', 'opencode', 'opencode.json'),
+      });
+    } finally {
+      for (const [key, value] of saved) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  };
+
+  it('writes the fix where each agent reads its config', () => {
+    withDirs((files) => {
+      for (const agent of MANAGED) {
+        assert.equal(applyAgentShellFix(agent, bashExe).file, files[agent]);
+        assert.equal(fs.existsSync(files[agent]), true);
+      }
+    });
+  });
+
+  it('checks the same place', () => {
+    withDirs((files) => {
+      for (const file of Object.values(files))
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+      const value = JSON.stringify(bashExe);
+      fs.writeFileSync(files.claude_code, `{"env":{"CLAUDE_CODE_GIT_BASH_PATH":${value}}}`);
+      fs.writeFileSync(files.codex_cli, `[windows]\nshell_path = ${value}\n`);
+      fs.writeFileSync(files.opencode, `{"shell":${value}}`);
+      for (const agent of MANAGED) {
+        assert.equal(checkAgentShellConfiguration(agent).shell, bashExe, agent);
+      }
+    });
+  });
+});

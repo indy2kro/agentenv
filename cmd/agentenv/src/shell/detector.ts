@@ -10,7 +10,7 @@ import * as child_process from 'child_process';
 import { AGENT_KEYS } from '../config/schema.js';
 import type { AgentKey } from '../config/schema.js';
 import { readTomlString, removeTomlLine, upsertTomlLine } from '../config/toml-edit.js';
-import { homeDir } from '../adapters/agent-dirs.js';
+import { claudeConfigDir, codexConfigDir, opencodeConfigDir } from '../adapters/agent-dirs.js';
 import {
   getShimsDirValue,
   pathContainsDir,
@@ -684,7 +684,11 @@ export function bashExecutable(
  * Existing user content is preserved; files are only written when a fix is
  * actually needed, so repeated runs degrade to "unchanged".
  */
-export function applyAgentShellFix(agent: AgentKey, bashExe: string, home: string): ShellFixResult {
+export function applyAgentShellFix(
+  agent: AgentKey,
+  bashExe: string,
+  home?: string,
+): ShellFixResult {
   switch (agent) {
     case 'claude_code':
       return patchClaudeShellFix(bashExe, home);
@@ -714,8 +718,27 @@ export function applyAgentShellFix(agent: AgentKey, bashExe: string, home: strin
   }
 }
 
-function patchClaudeShellFix(bashExe: string, home: string): ShellFixResult {
-  const file = path.join(home, '.claude', 'settings.json');
+/**
+ * The config file each Tier 0 fix edits: where the agent itself looks, so its
+ * own config-dir override applies. An explicit `home` means the default layout
+ * under that directory instead.
+ */
+function shellConfigFile(agent: 'claude_code' | 'codex_cli' | 'opencode', home?: string): string {
+  switch (agent) {
+    case 'claude_code':
+      return path.join(home ? path.join(home, '.claude') : claudeConfigDir(), 'settings.json');
+    case 'codex_cli':
+      return path.join(home ? path.join(home, '.codex') : codexConfigDir(), 'config.toml');
+    case 'opencode':
+      return path.join(
+        home ? path.join(home, '.config', 'opencode') : opencodeConfigDir(),
+        'opencode.json',
+      );
+  }
+}
+
+function patchClaudeShellFix(bashExe: string, home?: string): ShellFixResult {
+  const file = shellConfigFile('claude_code', home);
   let settings: Record<string, unknown>;
 
   if (!fs.existsSync(file)) {
@@ -773,8 +796,8 @@ function patchClaudeShellFix(bashExe: string, home: string): ShellFixResult {
   };
 }
 
-function patchCodexShellFix(bashExe: string, home: string): ShellFixResult {
-  const file = path.join(home, '.codex', 'config.toml');
+function patchCodexShellFix(bashExe: string, home?: string): ShellFixResult {
+  const file = shellConfigFile('codex_cli', home);
   const valueLine = `shell_path = ${JSON.stringify(bashExe)}`;
 
   if (!fs.existsSync(file)) {
@@ -817,8 +840,8 @@ function patchCodexShellFix(bashExe: string, home: string): ShellFixResult {
   };
 }
 
-function patchOpenCodeShellFix(bashExe: string, home: string): ShellFixResult {
-  const file = path.join(home, '.config', 'opencode', 'opencode.json');
+function patchOpenCodeShellFix(bashExe: string, home?: string): ShellFixResult {
+  const file = shellConfigFile('opencode', home);
 
   if (!fs.existsSync(file)) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -943,8 +966,7 @@ export function fixShellConfiguration(
     }
 
     const bashExe = bashExecutable(shellInfo.gitBashPath);
-    const home = homeDir();
-    const results = agents.map((agent) => applyAgentShellFix(agent, bashExe, home));
+    const results = agents.map((agent) => applyAgentShellFix(agent, bashExe));
     const written = results.filter(
       (result) => result.action === 'created' || result.action === 'updated',
     );
@@ -1030,7 +1052,7 @@ export function fixShellConfiguration(
  */
 export function checkAgentShellConfiguration(
   agent: AgentKey,
-  home: string = homeDir(),
+  home?: string,
   exists: (candidate: string) => boolean = fs.existsSync,
 ): { isConfigured: boolean; shell?: string; needsFix: boolean } {
   switch (agent) {
@@ -1071,7 +1093,7 @@ function shellNeedsFix(shell: string, exists: (candidate: string) => boolean): b
  * the exact field patchClaudeShellFix writes.
  */
 function checkClaudeCodeShell(
-  home: string,
+  home: string | undefined,
   exists: (candidate: string) => boolean,
 ): {
   isConfigured: boolean;
@@ -1079,7 +1101,7 @@ function checkClaudeCodeShell(
   needsFix: boolean;
 } {
   try {
-    const settingsPath = path.join(home, '.claude', 'settings.json');
+    const settingsPath = shellConfigFile('claude_code', home);
     if (fs.existsSync(settingsPath)) {
       const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf-8')) as Record<
         string,
@@ -1114,7 +1136,7 @@ function readTomlWindowsShellPath(content: string): string | undefined {
  * config.toml, the exact field patchCodexShellFix writes.
  */
 function checkCodexShell(
-  home: string,
+  home: string | undefined,
   exists: (candidate: string) => boolean,
 ): {
   isConfigured: boolean;
@@ -1122,7 +1144,7 @@ function checkCodexShell(
   needsFix: boolean;
 } {
   try {
-    const configPath = path.join(home, '.codex', 'config.toml');
+    const configPath = shellConfigFile('codex_cli', home);
     if (fs.existsSync(configPath)) {
       const shellPath = readTomlWindowsShellPath(fs.readFileSync(configPath, 'utf-8'));
       if (isBashPath(shellPath)) {
@@ -1153,7 +1175,7 @@ function checkCopilotShell(): { isConfigured: boolean; shell?: string; needsFix:
  * patchOpenCodeShellFix writes.
  */
 function checkOpenCodeShell(
-  home: string,
+  home: string | undefined,
   exists: (candidate: string) => boolean,
 ): {
   isConfigured: boolean;
@@ -1161,7 +1183,7 @@ function checkOpenCodeShell(
   needsFix: boolean;
 } {
   try {
-    const configPath = path.join(home, '.config', 'opencode', 'opencode.json');
+    const configPath = shellConfigFile('opencode', home);
     if (fs.existsSync(configPath)) {
       const config = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as Record<string, unknown>;
       const shell = config.shell;
