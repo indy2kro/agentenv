@@ -1,6 +1,6 @@
 # Improvement Backlog — 2027-01-02
 
-Target: 40 · Found: 48 deduplicated items · Completed: 21/48
+Target: 40 · Found: 48 deduplicated items · Completed: 22/48
 
 > **How to use this document — read before implementing anything.**
 > As you finish each item, change `- [ ]` to `- [x]`, append ` ✅ <commit-sha>`,
@@ -142,7 +142,7 @@ Each item is counted once, under the area of its first reference.
 
 ## Accessibility   (A11Y-NN)
 
-- [ ] **A11Y-01** `status` shows a success tick on a file that counts as drift, and ignores ASCII mode — `commands/status.ts:749-757` · effort S · impact low
+- [x] **A11Y-01** `status` shows a success tick on a file that counts as drift, and ignores ASCII mode — `commands/status.ts:749-757` · effort S · impact low ✅ d0e1084
   A file without its managed block is printed as a green `✓ … (managed marker block missing)`. Both glyphs are hardcoded, so `AGENTENV_ASCII=1` has no effect here. Use `failGlyph()` and `successGlyph()`.
 
 ## New functionality   (FEAT-NN)
