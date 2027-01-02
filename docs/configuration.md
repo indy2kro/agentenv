@@ -141,7 +141,7 @@ opencode    = true
 [tier0]
 # Windows-only POSIX shell fix (agents get pointed at Git Bash's toolchain).
 check_enabled = true
-# git_bash_path = "C:\\Program Files\\Git\\bin"   # override autodetection
+# git_bash_path = "C:\\Program Files\\Git\\bin"   # override autodetection (user config only)
 
 [generate]
 marker_start = "<!-- agentenv-managed-start -->"
@@ -331,7 +331,7 @@ utilities. Every change `apply` makes here is recorded so
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `check_enabled` | boolean | `true` | Set `false` to skip the Tier 0 check/fix on Windows. |
-| `git_bash_path` | string | autodetected | Git Bash's `bin` directory, used instead of autodetection. `apply` reports an error when it holds no `bash.exe`. |
+| `git_bash_path` | string | autodetected | Git Bash's `bin` directory, used instead of autodetection. Read only from your user config (`~/.config/agentenv/agentenv.toml`): agents everywhere on the machine will run it, so a value in a project file is ignored with a warning. Must be an absolute path on a local drive; `apply` reports an error when it holds no `bash.exe`. |
 | `mode` | `"auto"` \| `"always"` \| `"never"` | `"auto"` | Whether the fix actually writes files. `"auto"` only does so with a TTY; an AI agent running `apply`/`setup --yes` never has one, so set `"always"` (or pass `apply --shell-fix always`) to have Tier 0 apply for it too. `"never"` always just checks and reports. |
 
 On non-Windows platforms this section has no effect (`status` reports it as

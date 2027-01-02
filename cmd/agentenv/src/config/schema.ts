@@ -431,6 +431,25 @@ function readAndParseToml(filePath: string): AgentenvConfig {
   return toml.parse(data) as AgentenvConfig;
 }
 
+function userConfigFile(): string {
+  return path.join(userConfigDir(), 'agentenv.toml');
+}
+
+/**
+ * `tier0.git_bash_path`, read from the user's own config file only. It names a
+ * program that every agent on the machine will run, so a repository must not be
+ * able to choose it. Goes by the file's location: a repository's file can claim
+ * `scope = "user"`.
+ */
+export function userGitBashPath(): string | undefined {
+  try {
+    const value: unknown = readAndParseToml(userConfigFile()).tier0?.git_bash_path;
+    return typeof value === 'string' && value !== '' ? value : undefined;
+  } catch {
+    return undefined; // no user config, or an unreadable one (reported by loadConfig)
+  }
+}
+
 /**
  * Load configuration from agentenv.toml file.
  * With no explicit `configPath`, searches upward from cwd (matching git/mise
@@ -459,9 +478,19 @@ export function loadConfig(configPath?: string, options: LoadConfigOptions = {})
       parsed.scope = isUserScopePath ? 'user' : 'project';
     }
 
+    if (
+      options.layerUserConfig &&
+      parsed.tier0?.git_bash_path !== undefined &&
+      path.resolve(pathToLoad) !== path.resolve(userConfigFile())
+    ) {
+      console.warn(
+        `warning: ignoring tier0.git_bash_path in ${pathToLoad}: it is only read from your user config (${userConfigFile()})`,
+      );
+    }
+
     let base = DEFAULT_CONFIG;
     if (options.layerUserConfig && parsed.scope === 'project') {
-      const userConfigPath = path.join(userConfigDir(), 'agentenv.toml');
+      const userConfigPath = userConfigFile();
       if (
         path.resolve(userConfigPath) !== path.resolve(pathToLoad) &&
         fs.existsSync(userConfigPath)

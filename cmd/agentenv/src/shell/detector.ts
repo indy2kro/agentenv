@@ -126,8 +126,12 @@ export function findGitBashOnPath(
 /**
  * The Git Bash bin directory `tier0.git_bash_path` means: that directory, the
  * bash.exe in it, or the Git install root. Undefined when there is no bash.exe.
+ *
+ * Anything but an absolute drive path is refused before touching the disk: merely
+ * checking a UNC path makes Windows send the user's credentials to that server.
  */
 function configuredGitBashDir(configured: string): string | undefined {
+  if (!/^[a-z]:[\\/]/i.test(configured)) return undefined;
   const dir = path.resolve(
     /[\\/]bash\.exe$/i.test(configured) ? path.dirname(configured) : configured,
   );
@@ -967,7 +971,7 @@ export function fixShellConfiguration(
     if (!shellInfo.gitBashPath && configuredGitBash) {
       return {
         success: false,
-        message: `no bash.exe found at tier0.git_bash_path (${configuredGitBash}); correct it, or remove it to autodetect Git Bash`,
+        message: `no bash.exe found at tier0.git_bash_path (${configuredGitBash}); set an absolute path on a local drive, or remove it to autodetect Git Bash`,
       };
     }
 

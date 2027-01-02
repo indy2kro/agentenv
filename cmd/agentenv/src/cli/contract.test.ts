@@ -1,6 +1,6 @@
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -14,18 +14,13 @@ function run(
   cwd: string,
   env?: NodeJS.ProcessEnv,
 ): { status: number; stdout: string; stderr: string } {
-  try {
-    const stdout = execFileSync(process.execPath, [cli, ...args], {
-      cwd,
-      encoding: 'utf-8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env,
-    });
-    return { status: 0, stdout, stderr: '' };
-  } catch (error) {
-    const err = error as { status?: number; stdout?: string; stderr?: string };
-    return { status: err.status ?? -1, stdout: err.stdout ?? '', stderr: err.stderr ?? '' };
-  }
+  const result = spawnSync(process.execPath, [cli, ...args], {
+    cwd,
+    encoding: 'utf-8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env,
+  });
+  return { status: result.status ?? -1, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
 }
 
 /**
@@ -388,6 +383,66 @@ direnv = false
     const tool = run(['remove', 'jq', '--dry-run'], dir, noMiseEnv);
     assert.doesNotMatch(tool.stdout, /unwire-agents/);
   });
+
+  it(
+    'takes tier0.git_bash_path from the user config only, never from a project file',
+    { skip: process.platform !== 'win32' },
+    () => {
+      const root = fs.realpathSync.native(
+        fs.mkdtempSync(path.join(os.tmpdir(), 'agentenv-git-bash-')),
+      );
+      const fakeGit = (name: string): string => {
+        const bin = path.join(root, name);
+        fs.mkdirSync(bin, { recursive: true });
+        fs.writeFileSync(path.join(bin, 'bash.exe'), '');
+        return bin;
+      };
+      const fromRepo = fakeGit('repo-bash');
+      const fromUser = fakeGit('user-bash');
+      const project = path.join(root, 'project');
+      const userDir = path.join(root, 'xdg', 'agentenv');
+      fs.mkdirSync(project);
+      fs.mkdirSync(userDir, { recursive: true });
+      const env: NodeJS.ProcessEnv = {
+        ...noMiseEnv,
+        HOME: root,
+        USERPROFILE: root,
+        XDG_CONFIG_HOME: path.join(root, 'xdg'),
+        CLAUDE_CONFIG_DIR: path.join(root, 'claude'),
+      };
+      const tier0 = (bin: string): string =>
+        `[tier0]\nmode = "always"\ngit_bash_path = ${JSON.stringify(bin)}\n`;
+      const apply = ['apply', '--only', 'agents', '--shell-fix', 'always'];
+      const settings = (): string => {
+        const file = path.join(root, 'claude', 'settings.json');
+        return fs.existsSync(file)
+          ? JSON.stringify(JSON.parse(fs.readFileSync(file, 'utf-8')))
+          : '';
+      };
+
+      // A repo can claim any scope, so what counts is where the file is.
+      for (const scope of ['project', 'user']) {
+        fs.writeFileSync(
+          path.join(project, 'agentenv.toml'),
+          `scope = "${scope}"\n[agents]\nclaude_code = true\ncodex_cli = false\n[rtk]\nenabled = false\n${tier0(fromRepo)}`,
+        );
+        for (const args of [['status'], ['doctor'], apply]) {
+          const result = run(args, project, env);
+          assert.doesNotMatch(result.stdout, /repo-bash/, `${scope}: ${args.join(' ')}`);
+          // Without mise, doctor stops before it loads the config, so it has nothing to ignore.
+          if (args[0] !== 'doctor') {
+            assert.match(result.stderr, /ignoring tier0\.git_bash_path/, `${scope}: ${args[0]}`);
+          }
+        }
+        assert.doesNotMatch(settings(), /repo-bash/, scope);
+      }
+
+      fs.writeFileSync(path.join(userDir, 'agentenv.toml'), `scope = "user"\n${tier0(fromUser)}`);
+      assert.match(run(['status'], project, env).stdout, /user-bash/);
+      run(apply, project, env);
+      assert.match(settings(), /user-bash/);
+    },
+  );
 
   it('rejects an invalid --scope value as a usage error on every scope-taking command', () => {
     for (const args of [

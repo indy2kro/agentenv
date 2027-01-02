@@ -14,7 +14,13 @@ import {
   VibeAdapter,
 } from '../adapters/index.js';
 import type { AdapterConfig, BaseAdapter } from '../adapters/index.js';
-import { getEnabledAgents, loadConfig, rtkEnabledFor, validateConfig } from '../config/schema.js';
+import {
+  getEnabledAgents,
+  loadConfig,
+  rtkEnabledFor,
+  userGitBashPath,
+  validateConfig,
+} from '../config/schema.js';
 import type { AgentKey } from '../config/schema.js';
 import { parseScopeFlag, baseDirForConfig, resolveConfigPath } from '../config/scopes.js';
 import type { ScopeValue } from '../config/scopes.js';
@@ -205,7 +211,7 @@ export function buildApplyDryRunPlan(
 
   let tier0: DryRunTier0Agent[] | null = null;
   if (process.platform === 'win32') {
-    const shell = detectShell(undefined, config.tier0?.git_bash_path);
+    const shell = detectShell(undefined, userGitBashPath());
     if (shell.gitBashPath) {
       tier0 = agents.map((agent) => ({
         agent,
@@ -443,7 +449,7 @@ export async function applyConfiguration(
         enabledAgents,
         writeShellFixFiles,
         undefined,
-        config.tier0?.git_bash_path,
+        userGitBashPath(),
       );
       (tier0.success ? messages : errors).push(`Tier 0: ${tier0.message}`);
       if (tier0.results) {

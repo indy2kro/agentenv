@@ -16,6 +16,7 @@ import {
   getEnabledAgents,
   loadConfig,
   TOOL_KEYS,
+  userGitBashPath,
   validateConfig,
 } from '../config/schema.js';
 import type { AgentKey } from '../config/schema.js';
@@ -315,14 +316,7 @@ export function gatherDoctor(sectionFilter?: string, deps: GatherDoctorDeps = {}
 
   // System level
   const configPath = findConfigPathFn();
-  let configuredGitBash: string | undefined;
-  try {
-    configuredGitBash = configPath
-      ? loadConfigFn(configPath, { layerUserConfig: true }).tier0?.git_bash_path
-      : undefined;
-  } catch {
-    // An unreadable config is reported in the Config section.
-  }
+  const configuredGitBash = userGitBashPath();
   const shell = detectShellFn(undefined, configuredGitBash);
   const system: DoctorItem[] = [
     { status: 'ok', label: 'OS', detail: `${process.platform} (${process.arch})` },
@@ -341,7 +335,7 @@ export function gatherDoctor(sectionFilter?: string, deps: GatherDoctorDeps = {}
         status: 'fail',
         label: 'Git Bash',
         detail: configuredGitBash
-          ? `no bash.exe at tier0.git_bash_path (${configuredGitBash}) — correct it or remove it to autodetect`
+          ? `no bash.exe at tier0.git_bash_path (${configuredGitBash}) — set an absolute path on a local drive, or remove it to autodetect`
           : 'not found — install Git for Windows so agents get a real POSIX shell',
       });
     }

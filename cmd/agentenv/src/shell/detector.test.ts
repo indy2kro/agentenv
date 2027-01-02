@@ -891,6 +891,20 @@ describe('tier0.git_bash_path', { skip: process.platform !== 'win32' }, () => {
     }
   });
 
+  it('only accepts an absolute path on a local drive', () => {
+    const bin = path.join(gitRoot(), 'bin');
+    const cwd = process.cwd();
+    process.chdir(path.dirname(bin));
+    try {
+      // The \\?\ form reaches the same local folder, so this needs no network share.
+      for (const configured of ['bin', `\\\\?\\${bin}`, `//?/${bin.replace(/\\/g, '/')}`]) {
+        assert.equal(detectShell(undefined, configured).gitBashPath, undefined, configured);
+      }
+    } finally {
+      process.chdir(cwd);
+    }
+  });
+
   it('is reported when it holds no bash.exe, not silently replaced', () => {
     const missing = path.join(tempHome(), 'nowhere');
     const result = fixShellConfiguration('.', ['claude_code'], false, tempStatePath(), missing);
