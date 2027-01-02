@@ -1,4 +1,5 @@
 import { describe, it } from 'node:test';
+import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import assert from 'node:assert/strict';
@@ -387,5 +388,55 @@ describe('runConfigWizard — editing an existing config', () => {
     );
     assert.deepEqual(saved?.tool_versions, { jq: '1.7.1' });
     assert.equal(saved?.custom_tools?.[0]?.name, 'my-tool');
+  });
+
+  it("edits the chosen scope's own file when it differs from the config that was found", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentenv-wizard-scope-'));
+    const savedXdg = process.env.XDG_CONFIG_HOME;
+    process.env.XDG_CONFIG_HOME = root;
+    try {
+      const userFile = path.join(root, 'agentenv', 'agentenv.toml');
+      fs.mkdirSync(path.dirname(userFile), { recursive: true });
+      fs.writeFileSync(userFile, '');
+      const found = path.join(root, 'repo', 'agentenv.toml');
+      const project: AgentenvConfig = {
+        ...DEFAULT_CONFIG,
+        tool_versions: { fd: '1.0' },
+        custom_tools: [{ name: 'project-tool', description: 'x', mise_source: 'github:a/b' }],
+      };
+      const user: AgentenvConfig = {
+        ...DEFAULT_CONFIG,
+        scope: 'user',
+        tools: { jq: true },
+        tool_versions: { jq: '1.7.1' },
+        custom_tools: [{ name: 'user-tool', description: 'x', mise_source: 'github:c/d' }],
+      };
+      let saved: { config: AgentenvConfig; file: string } | undefined;
+      const { deps } = fakePrompts({ ...HAPPY_PATH_ANSWERS, 'Scope:': 'user' });
+      const { logs } = await withCapturedOutput(() =>
+        runConfigWizard(
+          baseDeps({
+            ...deps,
+            findConfigPath: () => found,
+            loadConfig: (file) => (file === userFile ? user : project),
+            saveAndApply: async (config, file) => {
+              saved = { config, file };
+            },
+          }),
+        ),
+      );
+
+      assert.equal(saved?.file, userFile);
+      assert.deepEqual(saved?.config.tool_versions, { jq: '1.7.1' });
+      assert.deepEqual(
+        saved?.config.custom_tools?.map((tool) => tool.name),
+        ['user-tool'],
+      );
+      // The review compares with the file being replaced, where jq was enabled.
+      assert.ok(logs.some((line) => /remove\s+tools\.jq/.test(line)));
+    } finally {
+      if (savedXdg === undefined) delete process.env.XDG_CONFIG_HOME;
+      else process.env.XDG_CONFIG_HOME = savedXdg;
+    }
   });
 });

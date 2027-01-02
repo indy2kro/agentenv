@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import * as path from 'path';
 import { checkbox, confirm, input, select, Separator } from '@inquirer/prompts';
 import { detectInstalledAgents } from '../adapters/detect.js';
@@ -141,12 +142,7 @@ export async function runConfigWizard(deps: WizardDeps = {}): Promise<void> {
 
   // Step 3: Add custom binaries
   console.log('\nStep 3/7: Add custom binaries');
-  const customTools: CustomTool[] = [...(fileConfig?.custom_tools ?? [])];
-  if (customTools.length > 0) {
-    console.log(
-      `  Keeping ${customTools.length} existing custom binar${customTools.length === 1 ? 'y' : 'ies'}`,
-    );
-  }
+  const addedTools: CustomTool[] = [];
   let addCustom = await confirmFn({ message: 'Add a custom binary?', default: false });
   while (addCustom) {
     const name = await inputFn({ message: 'Tool name (e.g. "my-tool"):' });
@@ -173,7 +169,7 @@ export async function runConfigWizard(deps: WizardDeps = {}): Promise<void> {
           path_linux: pathLinux,
         });
         if (missing.length === 0) {
-          customTools.push({
+          addedTools.push({
             name,
             description,
             already_installed: true,
@@ -189,7 +185,7 @@ export async function runConfigWizard(deps: WizardDeps = {}): Promise<void> {
           default: true,
         });
         if (!retry) {
-          customTools.push({
+          addedTools.push({
             name,
             description,
             already_installed: true,
@@ -203,7 +199,7 @@ export async function runConfigWizard(deps: WizardDeps = {}): Promise<void> {
     } else {
       const miseSource = await inputFn({ message: 'mise source (e.g. github:owner/repo):' });
       const version = await inputFn({ message: 'Version (default: latest):', default: 'latest' });
-      customTools.push({
+      addedTools.push({
         name,
         description,
         already_installed: false,
@@ -232,6 +228,28 @@ export async function runConfigWizard(deps: WizardDeps = {}): Promise<void> {
       { name: 'User/global-level', value: 'user' },
     ],
   })) as 'project' | 'user';
+
+  // The file that will be replaced: the config that was found when it's at the
+  // chosen scope (it may live in an ancestor directory), otherwise the scope's
+  // default location, which can hold a config of its own.
+  const file = foundConfig && foundScope === scope ? foundConfig : configFilePath(scope);
+  let target = fileConfig;
+  if (file !== foundConfig) {
+    try {
+      target = fs.existsSync(file) ? loadConfigFn(file) : undefined;
+    } catch (error) {
+      console.error(theme.fail(error instanceof Error ? error.message : String(error)));
+      process.exitCode = 1;
+      return;
+    }
+  }
+  const keptTools = target?.custom_tools ?? [];
+  if (keptTools.length > 0) {
+    console.log(
+      `  Keeping ${keptTools.length} existing custom binar${keptTools.length === 1 ? 'y' : 'ies'}`,
+    );
+  }
+  const customTools = [...keptTools, ...addedTools];
 
   // Step 5: Enable rtk
   console.log('\nStep 5/7: Token optimization');
@@ -301,9 +319,9 @@ export async function runConfigWizard(deps: WizardDeps = {}): Promise<void> {
     scope,
     rtkEnabled,
     integrations,
-    base: foundConfig && foundScope === scope ? fileConfig : undefined,
+    base: target,
   });
-  const diff = diffConfigs(existing, config);
+  const diff = diffConfigs(file === foundConfig ? existing : (target ?? existing), config);
 
   console.log('\nConfiguration summary:');
   console.log(`  Agents: ${agents.length > 0 ? agents.join(', ') : '(none)'}`);
@@ -328,8 +346,5 @@ export async function runConfigWizard(deps: WizardDeps = {}): Promise<void> {
     return;
   }
 
-  // Save over the config that was found when it's at the chosen scope (it may
-  // live in an ancestor directory), otherwise at the scope's default location.
-  const file = foundConfig && foundScope === scope ? foundConfig : configFilePath(scope);
   await saveAndApplyFn(config, file, { successMessage: 'Configuration applied successfully!' });
 }
