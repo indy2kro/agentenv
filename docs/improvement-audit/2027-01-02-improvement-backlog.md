@@ -1,6 +1,6 @@
 # Improvement Backlog — 2027-01-02
 
-Target: 40 · Found: 48 deduplicated items · Completed: 24/48
+Target: 40 · Found: 48 deduplicated items · Completed: 25/48
 
 > **How to use this document — read before implementing anything.**
 > As you finish each item, change `- [ ]` to `- [x]`, append ` ✅ <commit-sha>`,
@@ -102,7 +102,7 @@ Each item is counted once, under the area of its first reference.
   The script has no `compdef` call and ends by running `_agentenv "$@"`, which only works when it is autoloaded from `fpath`. Read from the generated script, not tested in zsh. Register with `compdef` when sourced.
 - [x] **BUG-20** The wizard saves custom tools without validating them — `commands/wizard.ts:151-213`, `commands/setup.ts:94-108` · effort S · impact med ✅ 4237e75
   An empty name or mise source is written to `agentenv.toml`, and the next command then rejects the file. Validate each prompt, and run `validateConfig` before saving.
-- [ ] **BUG-21** `generate.files = ["CLAUDE.md"]` produces a `CLAUDE.md` that imports a missing `AGENTS.md` — `generate/agentsmd.ts:255,381-386` · effort S · impact low
+- [x] **BUG-21** `generate.files = ["CLAUDE.md"]` produces a `CLAUDE.md` that imports a missing `AGENTS.md` — `generate/agentsmd.ts:255,381-386` · effort S · impact low ✅ cce518f
   **Reproduced**. Claude Code then gets no tool instructions. Inline the content when `AGENTS.md` isn't generated.
 - [ ] **BUG-22** Validation accepts wrong types that crash later — `config/schema.ts:1010-1019,1031` · effort S · impact low
   **Reproduced**: `[custom_tools]` written as a table passes validation, then generation throws "object is not iterable". `tier0.check_enabled` and `git_bash_path` types aren't checked either.
