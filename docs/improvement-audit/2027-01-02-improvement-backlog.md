@@ -1,6 +1,6 @@
 # Improvement Backlog — 2027-01-02
 
-Target: 40 · Found: 48 deduplicated items · Completed: 23/48
+Target: 40 · Found: 48 deduplicated items · Completed: 24/48
 
 > **How to use this document — read before implementing anything.**
 > As you finish each item, change `- [ ]` to `- [x]`, append ` ✅ <commit-sha>`,
@@ -90,7 +90,7 @@ Each item is counted once, under the area of its first reference.
   `installedVersions.includes(pinned)` needs an exact match, but mise resolves `1.7` to a full version such as `1.7.1`, so `apply` can never clear the drift. Compare by version prefix, and treat `latest` as unpinned.
 - [x] **BUG-14** `status` and `doctor` don't expand `~` in custom tool paths — `commands/status.ts:235-241`, `commands/doctor.ts:617-634`, `wizard/build.ts:225-245` · effort S · impact med ✅ a46f4da
   **Reproduced**: `~/bin/x.exe` exists, yet `status` says `MISSING on disk` and exits 1. The wizard does expand `~`, so it accepts the path.
-- [ ] **BUG-15** The committed `mise.toml` depends on the OS that ran `apply` — `toolchain/mise.ts:138-146` · effort M · impact med
+- [x] **BUG-15** The committed `mise.toml` depends on the OS that ran `apply` — `toolchain/mise.ts:138-146` · effort M · impact med ✅ cd6d759
   **Reproduced**: on Windows, enabled `jless` and `ripgrep_all` are left out, so Windows and Linux teammates keep rewriting each other's file. Check whether mise's per-tool `os` option covers this, and emit every tool with it.
 - [x] **BUG-16** Plain `agentenv update` exits 1 when mise can't update itself, e.g. a winget install — `commands/update.ts:189-203`, `toolchain/mise.ts:671-690` · effort S · impact med ✅ b25874d
   The message itself says winget doesn't support self-update, but the run still counts as failed even if every tool was upgraded. Make it a warning with the package manager's command, unless `--self` was passed.
