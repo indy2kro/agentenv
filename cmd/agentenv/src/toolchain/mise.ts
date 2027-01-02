@@ -123,6 +123,35 @@ export function satisfiesPin(installed: string, pin: string): boolean {
   return bare(installed) === wanted || bare(installed).startsWith(`${wanted}.`);
 }
 
+/** Each OS by mise's name for it, as used in a tool's `os` option, and by Node's. */
+const MISE_OSES: Array<{ os: string; platform: NodeJS.Platform }> = [
+  { os: 'linux', platform: 'linux' },
+  { os: 'macos', platform: 'darwin' },
+  { os: 'windows', platform: 'win32' },
+];
+
+/** A mise version entry that applies on the given OSes only. */
+function osLimitedVersion(version: string, oses: string[]): string {
+  return `{ version = ${JSON.stringify(version)}, os = [${oses.map((os) => `"${os}"`).join(', ')}] }`;
+}
+
+/** The mise value for a custom tool: one version, or one entry per distinct per-OS version. */
+function customToolVersion(tool: {
+  version?: string;
+  version_by_os?: Record<string, string>;
+}): string {
+  const byOs = tool.version_by_os;
+  if (!byOs) return JSON.stringify(tool.version || 'latest');
+  const oses = new Map<string, string[]>();
+  for (const { os, platform } of [...MISE_OSES].reverse()) {
+    const version = byOs[os] || byOs[platform] || 'latest';
+    oses.set(version, [os, ...(oses.get(version) ?? [])]);
+  }
+  const entries = [...oses];
+  if (entries.length === 1) return JSON.stringify(entries[0][0]);
+  return `[${entries.map(([version, names]) => osLimitedVersion(version, names)).join(', ')}]`;
+}
+
 /**
  * Generate mise.toml content from agentenv config
  */
@@ -132,6 +161,7 @@ export function generateMiseToml(
     name: string;
     mise_source?: string;
     version?: string;
+    version_by_os?: Record<string, string>;
   }> = [],
 ): string {
   const lines: string[] = [];
@@ -155,21 +185,28 @@ export function generateMiseToml(
   const allEnabledTools = [...tier1Tools, ...tier2Tools, ...tier3Tools];
 
   for (const toolKey of allEnabledTools) {
-    // Skip tools agentenv does not install via mise (see fallbacks.ts)
-    if (requiresFallback(toolKey) || isPlatformUnsupported(toolKey)) {
-      continue;
-    }
+    // Skip tools agentenv does not install via mise (see fallbacks.ts). One that
+    // only some platforms lack is still declared, limited to the others: this
+    // file is committed, so it must not depend on the OS that ran apply.
+    if (requiresFallback(toolKey)) continue;
     const miseName = MISE_TOOL_NAMES[toolKey] || toolKey;
     const version = config.tool_versions?.[toolKey] || PINNED_TOOL_VERSIONS[miseName] || 'latest';
-    lines.push(`${miseName} = "${version}"`);
+    const supported = MISE_OSES.filter(({ platform }) => !isPlatformUnsupported(toolKey, platform));
+    lines.push(
+      supported.length === MISE_OSES.length
+        ? `${miseName} = "${version}"`
+        : `${miseName} = ${osLimitedVersion(
+            version,
+            supported.map(({ os }) => os),
+          )}`,
+    );
   }
 
   // Add custom tools with mise_source
   for (const ct of customTools) {
     if (ct.mise_source) {
-      const version = ct.version || 'latest';
       lines.push(`\n# Custom tool: ${ct.name}`);
-      lines.push(`${tomlKey(ct.mise_source)} = ${JSON.stringify(version)}`);
+      lines.push(`${tomlKey(ct.mise_source)} = ${customToolVersion(ct)}`);
     }
   }
 

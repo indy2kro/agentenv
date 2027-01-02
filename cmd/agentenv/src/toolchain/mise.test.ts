@@ -136,16 +136,41 @@ describe('mise.toml generation', () => {
     assert.equal(jq?.version, '1.4.0');
   });
 
-  it('excludes tools mise cannot install at all on this platform (e.g. ripgrep_all/jless on win32)', () => {
+  it('generates the same file on every OS', () => {
+    const config = { ...DEFAULT_CONFIG, tools: { ...DEFAULT_CONFIG.tools, jless: true } };
+    const version_by_os = { windows: '1.0-win', linux: '1.0-unix', macos: '1.0-unix' };
+    const original = process.platform;
+    const on = (platform: NodeJS.Platform, version: string): string => {
+      Object.defineProperty(process, 'platform', { value: platform });
+      try {
+        return generateMiseToml(config, [
+          { name: 'x', mise_source: 'github:a/x', version, version_by_os },
+        ]);
+      } finally {
+        Object.defineProperty(process, 'platform', { value: original });
+      }
+    };
+    const windows = on('win32', '1.0-win');
+    assert.equal(windows, on('linux', '1.0-unix'));
+    assert.ok(
+      windows.includes(
+        '"github:a/x" = [{ version = "1.0-win", os = ["windows"] }, { version = "1.0-unix", os = ["linux", "macos"] }]',
+      ),
+      windows,
+    );
+  });
+
+  it('only installs, on this platform, the tools mise can (e.g. not ripgrep_all/jless on win32)', () => {
     const config = {
       ...DEFAULT_CONFIG,
       tools: { ...DEFAULT_CONFIG.tools, ripgrep_all: true, jless: true },
     };
     const output = generateMiseToml(config, []);
     const tools = getToolsToInstall(config);
+    // Declared everywhere (the file is shared), but mise skips them on Windows.
+    assert.match(output, /^ripgrep-all = \{ version = "latest", os = \["linux", "macos"\] \}$/m);
+    assert.match(output, /^jless = \{ version = "latest", os = \["linux", "macos"\] \}$/m);
     if (process.platform === 'win32') {
-      assert.doesNotMatch(output, /^ripgrep-all = /m);
-      assert.doesNotMatch(output, /^jless = /m);
       assert.equal(
         tools.some((tool) => tool.name === 'ripgrep_all'),
         false,
@@ -157,8 +182,6 @@ describe('mise.toml generation', () => {
       assert.match(platformUnsupportedHint(config), /ripgrep_all/);
       assert.match(platformUnsupportedHint(config), /jless/);
     } else {
-      assert.match(output, /^ripgrep-all = /m);
-      assert.match(output, /^jless = /m);
       assert.equal(platformUnsupportedHint(config), '');
     }
   });
