@@ -945,3 +945,34 @@ describe('renderStatus: invalid config', () => {
     assert.match(renderStatusShort(report), line);
   });
 });
+
+describe('renderStatus: generated files', () => {
+  const gather = () =>
+    gatherStatus({
+      findConfigPath: () => '/tmp/agentenv.toml',
+      loadConfig: () => noopConfig,
+      resolveScopeDir: () => '/tmp',
+      getEnabledAgents: () => [],
+      detectShell: () =>
+        ({
+          isWindows: false,
+          isPosixCompatible: true,
+          currentShell: 'bash',
+          missingUtilities: [],
+        }) as never,
+      fileExists: () => true,
+      hasManagedMarker: () => false,
+    });
+
+  it('marks a file without its managed block as failed, in ASCII when asked', async () => {
+    const report = await gather();
+    const saved = process.env.AGENTENV_ASCII;
+    process.env.AGENTENV_ASCII = '1';
+    try {
+      assert.match(renderStatus(report), /\[FAIL\] .*\(managed marker block missing\)/);
+    } finally {
+      if (saved === undefined) delete process.env.AGENTENV_ASCII;
+      else process.env.AGENTENV_ASCII = saved;
+    }
+  });
+});

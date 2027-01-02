@@ -762,11 +762,15 @@ export function renderStatus(report: StatusReport): string {
   chunks.push(theme.heading('\nGenerated files:'));
   for (const entry of report.generated) {
     if (!entry.exists) {
-      chunks.push(theme.fail(`  ✗ ${entry.label} (missing)`));
+      chunks.push(theme.fail(`  ${failGlyph()} ${entry.label} (missing)`));
       continue;
     }
     chunks.push(
-      colorizeLine(`  ✓ ${entry.label}${entry.managed ? '' : ' (managed marker block missing)'}`),
+      colorizeLine(
+        entry.managed
+          ? `  ${successGlyph()} ${entry.label}`
+          : `  ${failGlyph()} ${entry.label} (managed marker block missing)`,
+      ),
     );
   }
 
