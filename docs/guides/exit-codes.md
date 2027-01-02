@@ -25,7 +25,7 @@ successful informational exits, not errors.
 | Command | `0` when | `1` when |
 |---------|----------|----------|
 | `setup` (alias `configure`) | config written and (where requested) tools/applied | any step failed. Idempotent: an existing config is updated in place, never a failure. A user-cancel at the review screen exits `0` (an intentional no-op, not an error). |
-| `apply` | all steps completed with no failures | any step failed (mise missing, install failed, tool verification failed, …) |
+| `apply` | all steps completed with no failures | any step failed (mise missing, install failed, tool verification failed, …); with `--dry-run`, apply would fail on a generated file (`success: false` and `errors` in `--json`) |
 | `status` | no validation errors AND no drift (see below) | config missing or invalid, or drift detected |
 | `update` | tools/runtime updated to latest | an update step failed, including a failed shims precondition |
 | `uninstall` | targets removed from the mise store (or nothing to remove — "Nothing to uninstall."); `--dry-run` previews and exits `0` | no config found, unknown tool argument, mise missing with real targets, a failed `mise ls --json`/`mise uninstall`, or a non-TTY run without `--yes` |

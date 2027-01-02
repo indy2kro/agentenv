@@ -150,7 +150,9 @@ export interface ApplyDryRunPlan {
 }
 
 export interface ApplyDryRunJsonResult extends ApplyDryRunPlan {
-  success: true;
+  /** False when apply would fail on one of the files; `errors` says why. */
+  success: boolean;
+  errors: string[];
   dryRun: true;
 }
 
@@ -718,8 +720,18 @@ export const applyCommand = new Command()
           fileConfig,
         );
 
+        const planErrors = plan.generatedFiles
+          .filter((file) => file.status === 'error')
+          .map((file) => file.message ?? `Cannot update ${file.path}`);
+        if (planErrors.length > 0) process.exitCode = 1;
+
         if (json) {
-          const payload: ApplyDryRunJsonResult = { success: true, dryRun: true, ...plan };
+          const payload: ApplyDryRunJsonResult = {
+            success: planErrors.length === 0,
+            dryRun: true,
+            errors: planErrors,
+            ...plan,
+          };
           printJson(payload);
           return;
         }
@@ -766,6 +778,15 @@ export const applyCommand = new Command()
               `    ${entry.agent}: ${entry.needsFix ? 'needs fix' : 'already configured'}`,
             );
           }
+        }
+        if (planErrors.length > 0) {
+          printResult(
+            'fail',
+            'Dry run complete: apply would fail',
+            'fix the files marked [error] above; no changes were made',
+            Date.now() - startedAt,
+          );
+          return;
         }
         printResult('ok', 'Dry run complete', 'no changes were made', Date.now() - startedAt);
         return;

@@ -463,6 +463,21 @@ direnv = false
     }
   });
 
+  it('apply --dry-run fails when apply would fail on a file', () => {
+    const { dir, env } = sandbox('[tools]\njq = true\n', noMiseEnv);
+    fs.writeFileSync(
+      path.join(dir, 'AGENTS.md'),
+      '<!-- agentenv-managed-start -->\nhalf a block\n',
+    );
+    const json = run(['apply', '--dry-run', '--json'], dir, env);
+    assert.equal(json.status, 1);
+    assert.equal(JSON.parse(json.stdout).success, false);
+    assert.match(JSON.parse(json.stdout).errors.join('\n'), /only one managed marker/);
+    const human = run(['apply', '--dry-run'], dir, env);
+    assert.equal(human.status, 1);
+    assert.match(human.stdout, /apply would fail/);
+  });
+
   it('rejects an invalid --scope value as a usage error on every scope-taking command', () => {
     for (const args of [
       ['apply', '--scope', 'usre'],
