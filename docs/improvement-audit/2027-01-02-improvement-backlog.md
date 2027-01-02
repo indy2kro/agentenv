@@ -1,6 +1,6 @@
 # Improvement Backlog — 2027-01-02
 
-Target: 40 · Found: 48 deduplicated items · Completed: 13/48
+Target: 40 · Found: 48 deduplicated items · Completed: 14/48
 
 > **How to use this document — read before implementing anything.**
 > As you finish each item, change `- [ ]` to `- [x]`, append ` ✅ <commit-sha>`,
@@ -86,7 +86,7 @@ Each item is counted once, under the area of its first reference.
   **Reproduced**. The format is documented, so one `agentenv add` on Windows removes the macOS and Linux pins for the whole team.
 - [x] **BUG-12** `--scope project` only looks in the current directory in `apply`, `update`, `uninstall`, `add` and `remove` — `commands/apply.ts:640`, `commands/update.ts:126`, `commands/uninstall.ts:578`, `commands/config-edit.ts:158` · effort S · impact med ✅ 967cfea
   **Reproduced** with `apply`: from a subdirectory it fails with "No agentenv.toml found", while `status --scope project` finds the parent's file as documented. Share one resolver.
-- [ ] **BUG-13** Partial pins such as `jq = "1.7"` can report drift forever — `commands/status.ts:397-401` · effort S · impact med
+- [x] **BUG-13** Partial pins such as `jq = "1.7"` can report drift forever — `commands/status.ts:397-401` · effort S · impact med ✅ cae6051
   `installedVersions.includes(pinned)` needs an exact match, but mise resolves `1.7` to a full version such as `1.7.1`, so `apply` can never clear the drift. Compare by version prefix, and treat `latest` as unpinned.
 - [ ] **BUG-14** `status` and `doctor` don't expand `~` in custom tool paths — `commands/status.ts:235-241`, `commands/doctor.ts:617-634`, `wizard/build.ts:225-245` · effort S · impact med
   **Reproduced**: `~/bin/x.exe` exists, yet `status` says `MISSING on disk` and exits 1. The wizard does expand `~`, so it accepts the path.
