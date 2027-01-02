@@ -1,6 +1,6 @@
 # Improvement Backlog — 2027-01-02
 
-Target: 40 · Found: 48 deduplicated items · Completed: 5/48
+Target: 40 · Found: 48 deduplicated items · Completed: 6/48
 
 > **How to use this document — read before implementing anything.**
 > As you finish each item, change `- [ ]` to `- [x]`, append ` ✅ <commit-sha>`,
@@ -72,7 +72,7 @@ Each item is counted once, under the area of its first reference.
   `base` is undefined when the scopes differ, so pins, custom tools and markers in the target file are lost. The review diff compares against the config that was found, not the one being replaced. Load the target file once the scope is chosen.
 - [ ] **BUG-05** `[rtk.init]` and `tier0.git_bash_path` are documented but never read — `commands/apply.ts:339-362`, `shell/detector.ts:164-180`, `config/schema.ts:577-592`, `docs/configuration.md:319,331` · effort S · impact med
   **Reproduced** for rtk: with `codex_cli = false` under `[rtk.init]`, apply still ran `rtk init --codex`. For `git_bash_path`, a search finds no use outside the schema. Honor both, or remove them from the schema and docs.
-- [ ] **BUG-06** Unwiring Claude Code deletes the user's own hooks when they share an entry with rtk's — `adapters/claude.ts:187-202` · effort S · impact med
+- [x] **BUG-06** Unwiring Claude Code deletes the user's own hooks when they share an entry with rtk's — `adapters/claude.ts:187-202` · effort S · impact med ✅ a2eeb97
   **Reproduced**: a `Bash` entry holding `my-guard` and `rtk hook claude` was removed whole. Remove only the rtk command, and drop the entry only if it ends up empty.
 - [ ] **BUG-07** `shell-fix --revert` deletes the previous Codex `shell_path` and mise `shims_dir` instead of restoring them — `shell/detector.ts:1291-1318,1367-1403` · effort S · impact med
   **Reproduced**: both were recorded with a `previous` value, both reported as `reverted`, and both files ended up empty. The Claude and OpenCode handlers already restore `previous`.
