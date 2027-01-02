@@ -1,6 +1,6 @@
 # Improvement Backlog — 2027-01-02
 
-Target: 40 · Found: 48 deduplicated items · Completed: 3/48
+Target: 40 · Found: 48 deduplicated items · Completed: 4/48
 
 > **How to use this document — read before implementing anything.**
 > As you finish each item, change `- [ ]` to `- [x]`, append ` ✅ <commit-sha>`,
@@ -68,7 +68,7 @@ Each item is counted once, under the area of its first reference.
   **Reproduced**: validation reports nothing, but after the save every command fails with a TOML error. Omit the line when it is unset, and validate the field, which the docs call required.
 - [x] **BUG-03** `add`/`remove` rewrite a minimal config with every default spelled out, and drop its comments — `commands/config-edit.ts:190,229-235`, `config/schema.ts:520-636` · effort M · impact high ✅ 4fb2456
   **Reproduced**: `add bat` turned 8 lines into 78 and lost the comment. It also wrote `gemini_cli = false` and `hadolint = false`, which now override the user config that enabled them. Edit only the changed keys in place.
-- [ ] **BUG-04** Choosing the other scope in the wizard overwrites that scope's existing config without reading it — `commands/wizard.ts:304-306,333` · effort M · impact high
+- [x] **BUG-04** Choosing the other scope in the wizard overwrites that scope's existing config without reading it — `commands/wizard.ts:304-306,333` · effort M · impact high ✅ 494e476
   `base` is undefined when the scopes differ, so pins, custom tools and markers in the target file are lost. The review diff compares against the config that was found, not the one being replaced. Load the target file once the scope is chosen.
 - [ ] **BUG-05** `[rtk.init]` and `tier0.git_bash_path` are documented but never read — `commands/apply.ts:339-362`, `shell/detector.ts:164-180`, `config/schema.ts:577-592`, `docs/configuration.md:319,331` · effort S · impact med
   **Reproduced** for rtk: with `codex_cli = false` under `[rtk.init]`, apply still ran `rtk init --codex`. For `git_bash_path`, a search finds no use outside the schema. Honor both, or remove them from the schema and docs.
