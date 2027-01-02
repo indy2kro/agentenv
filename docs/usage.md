@@ -275,7 +275,7 @@ Prints a completion script for `bash`, `zsh`, `fish`, or `powershell`.
 ```sh
 # bash
 eval "$(agentenv completion bash)"
-# zsh — put in ~/.zshrc
+# zsh — put in ~/.zshrc, after `autoload -Uz compinit && compinit`
 source <(agentenv completion zsh)
 # powershell
 agentenv completion powershell | Out-String | Invoke-Expression

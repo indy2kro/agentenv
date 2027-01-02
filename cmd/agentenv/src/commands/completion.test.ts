@@ -120,3 +120,16 @@ describe('completion values', () => {
     }
   });
 });
+
+describe('zsh completion loading', () => {
+  it('registers itself when sourced and only completes when autoloaded', () => {
+    const lines = generateZsh(buildCompletionModel(fixtureProgram())).trimEnd().split('\n');
+    assert.deepEqual(lines.slice(-5), [
+      'if [[ "${funcstack[1]}" == "_agentenv" ]]; then',
+      '  _agentenv "$@"',
+      'else',
+      '  compdef _agentenv agentenv',
+      'fi',
+    ]);
+  });
+});

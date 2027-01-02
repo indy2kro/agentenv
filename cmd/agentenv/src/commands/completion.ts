@@ -172,7 +172,13 @@ ${cases}
   esac
   _describe -t options '${model.program} option' flags
 }
-_${model.program} "$@"
+# Autoloaded from fpath, this file is the function body: complete right away.
+# Sourced (or eval'ed), there is nothing to complete yet: register instead.
+if [[ "\${funcstack[1]}" == "_${model.program}" ]]; then
+  _${model.program} "$@"
+else
+  compdef _${model.program} ${model.program}
+fi
 `;
 }
 
