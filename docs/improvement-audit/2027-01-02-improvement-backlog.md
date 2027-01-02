@@ -1,6 +1,6 @@
 # Improvement Backlog — 2027-01-02
 
-Target: 40 · Found: 48 deduplicated items · Completed: 16/48
+Target: 40 · Found: 48 deduplicated items · Completed: 17/48
 
 > **How to use this document — read before implementing anything.**
 > As you finish each item, change `- [ ]` to `- [x]`, append ` ✅ <commit-sha>`,
@@ -94,7 +94,7 @@ Each item is counted once, under the area of its first reference.
   **Reproduced**: on Windows, enabled `jless` and `ripgrep_all` are left out, so Windows and Linux teammates keep rewriting each other's file. Check whether mise's per-tool `os` option covers this, and emit every tool with it.
 - [x] **BUG-16** Plain `agentenv update` exits 1 when mise can't update itself, e.g. a winget install — `commands/update.ts:189-203`, `toolchain/mise.ts:671-690` · effort S · impact med ✅ b25874d
   The message itself says winget doesn't support self-update, but the run still counts as failed even if every tool was upgraded. Make it a warning with the package manager's command, unless `--self` was passed.
-- [ ] **BUG-17** `status` can show Gemini, Codex or Cline as configured when they aren't — `commands/agent-files.ts:27-31,44,57-61` · effort S · impact med
+- [x] **BUG-17** `status` can show Gemini, Codex or Cline as configured when they aren't — `commands/agent-files.ts:27-31,44,57-61` · effort S · impact med ✅ 3a3f7e1
   Any `~/.gemini/GEMINI.md` counts, including the user's own. Codex and Cline both check the same project `RTK.md`, so wiring one marks the other as done. Check for rtk's own content, as `claude_code` and `vibe` do.
 - [ ] **BUG-18** User-scope instructions send agents to a directory that has no mise config — `generate/agentsmd.ts:209-211` · effort S · impact med
   They say to run `mise trust` and `mise install` in `~/.config/agentenv`, but the file is now in mise's `conf.d`. Say `agentenv apply --scope user`. Every user-scope agent session loads this text.
