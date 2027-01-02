@@ -135,8 +135,9 @@ export function backupBeforeFirstEdit(filePath: string): string | null {
   try {
     if (!fs.existsSync(filePath)) return null;
     const backupPath = backupPathFor(filePath);
-    // Exclusive create: fails on any existing entry, including a link, so the
-    // copy can neither clobber an earlier backup nor land somewhere else.
+    // lstat, not existsSync: a link to nowhere is an existing entry too. The
+    // exclusive create covers an entry that appears in between.
+    if (fs.lstatSync(backupPath, { throwIfNoEntry: false })) return null;
     fs.copyFileSync(filePath, backupPath, fs.constants.COPYFILE_EXCL);
     return backupPath;
   } catch {
