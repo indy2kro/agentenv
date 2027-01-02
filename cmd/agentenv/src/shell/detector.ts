@@ -7,10 +7,16 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as winPath from 'path/win32';
 import * as child_process from 'child_process';
+import * as toml from 'toml';
 import { AGENT_KEYS } from '../config/schema.js';
 import type { AgentKey } from '../config/schema.js';
 import { homeDir } from '../adapters/agent-dirs.js';
-import { getShimsDirValue, pathContainsDir, removeShimsDirValue } from '../toolchain/mise.js';
+import {
+  getShimsDirValue,
+  pathContainsDir,
+  removeShimsDirValue,
+  upsertShimsDir,
+} from '../toolchain/mise.js';
 import { writeFileWithRetry } from '../utils/fs-retry.js';
 import {
   clearShellFixState,
@@ -1130,12 +1136,12 @@ function readTomlWindowsShellPath(content: string): string | undefined {
       continue;
     }
     if (inWindowsSection) {
-      // valueLine is built via JSON.stringify(bashExe) (patchCodexShellFix),
-      // so a JSON-compatible quoted-string parse reverses it correctly.
-      const match = /^shell_path\s*=\s*("(?:[^"\\]|\\.)*")$/.exec(trimmed);
-      if (match) {
+      // The user may have written it as a literal string or with a comment,
+      // so let the TOML parser read the line.
+      if (/^shell_path\s*=/.test(trimmed)) {
         try {
-          return JSON.parse(match[1]) as string;
+          const value = (toml.parse(trimmed) as { shell_path?: unknown }).shell_path;
+          return typeof value === 'string' ? value : undefined;
         } catch {
           return undefined;
         }
@@ -1308,7 +1314,12 @@ function restoreCodexShellFix(
       `${entry.file}: [windows] shell_path changed after agentenv set it; leaving it untouched`,
     );
   }
-  const next = removeTomlWindowsShellPath(content);
+  const previous =
+    entry.fields.find((field) => field.key === '[windows].shell_path')?.previous ?? null;
+  const next =
+    previous === null
+      ? removeTomlWindowsShellPath(content)
+      : setTomlWindowsShellPath(content, `shell_path = ${JSON.stringify(previous)}`);
   if (entry.createdFile && next.trim() === '') {
     if (!dryRun) fs.rmSync(entry.file, { force: true });
     return revertResult(entry, 'removed', `Removed ${entry.file} (created by agentenv)`);
@@ -1393,7 +1404,8 @@ function restoreMiseShimsDir(
       `${entry.file}: shims_dir changed after agentenv set it; leaving it untouched`,
     );
   }
-  const next = removeShimsDirValue(content);
+  const previous = field?.previous ?? null;
+  const next = previous === null ? removeShimsDirValue(content) : upsertShimsDir(content, previous);
   if (entry.createdFile && next.trim() === '') {
     if (!dryRun) fs.rmSync(entry.file, { force: true });
     return revertResult(entry, 'removed', `Removed ${entry.file} (created by agentenv)`);

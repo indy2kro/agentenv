@@ -751,3 +751,53 @@ const MANAGED: Array<'claude_code' | 'codex_cli' | 'opencode'> = [
   'codex_cli',
   'opencode',
 ];
+
+describe('shell-fix --revert restores recorded previous values', () => {
+  const roundTrip = (original: string): string => {
+    const statePath = tempStatePath();
+    const home = tempHome();
+    const file = path.join(home, '.codex', 'config.toml');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, original);
+    persist([applyAgentShellFix('codex_cli', bashExe, home)], bashExe, statePath);
+    assert.notEqual(fs.readFileSync(file, 'utf-8'), original);
+    assert.equal(revertShellFixes(statePath)[0].action, 'reverted');
+    return fs.readFileSync(file, 'utf-8');
+  };
+
+  it('puts back the previous Codex shell_path', () => {
+    const original = '[windows]\nshell_path = "old-bash"\nsandbox = "elevated"\n';
+    assert.equal(roundTrip(original), original);
+  });
+
+  it('recognizes a previous Codex shell_path written as a literal string or with a comment', () => {
+    assert.match(
+      roundTrip("[windows]\nshell_path = 'C:\\old\\bash.exe' # mine\n"),
+      /shell_path = "C:\\\\old\\\\bash\.exe"/,
+    );
+  });
+
+  it('puts back the previous mise shims_dir', () => {
+    const statePath = tempStatePath();
+    const file = path.join(tempHome(), 'config.toml');
+    fs.writeFileSync(file, '[settings]\nshims_dir = "C:/set/by/agentenv"\njobs = 4\n');
+    writeShellFixState(
+      mergeShellFixEntries(
+        null,
+        [
+          {
+            agent: 'mise',
+            file,
+            createdFile: false,
+            fields: [{ key: 'shims_dir', previous: 'C:/mine', set: 'C:/set/by/agentenv' }],
+          },
+        ],
+        'C:/set/by/agentenv',
+      ),
+      statePath,
+    );
+
+    assert.equal(revertShellFixes(statePath)[0].action, 'reverted');
+    assert.equal(fs.readFileSync(file, 'utf-8'), '[settings]\nshims_dir = "C:/mine"\njobs = 4\n');
+  });
+});
