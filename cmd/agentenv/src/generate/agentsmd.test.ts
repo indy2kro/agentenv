@@ -490,3 +490,15 @@ describe('recovery advice for a missing tool', () => {
     assert.doesNotMatch(content, /mise install/);
   });
 });
+
+describe('CLAUDE.md without AGENTS.md', () => {
+  it('holds the instructions itself instead of importing a file that is not generated', () => {
+    const files = generateInstructionFiles({
+      ...DEFAULT_CONFIG,
+      generate: { ...DEFAULT_CONFIG.generate, files: ['CLAUDE.md'] },
+    });
+    assert.equal(files.length, 1);
+    assert.doesNotMatch(files[0].content, /@AGENTS\.md/);
+    assert.match(files[0].content, /\*\*ripgrep\*\*/);
+  });
+});

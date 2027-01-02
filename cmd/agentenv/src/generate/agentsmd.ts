@@ -387,7 +387,10 @@ export function generateInstructionFiles(
   if (requested.includes('CLAUDE.md')) {
     files.push({
       path: path.join(baseDir, 'CLAUDE.md'),
-      content: generateClaudeMd(config),
+      // The short version only points at AGENTS.md, so it needs that file next to it.
+      content: requested.includes('AGENTS.md')
+        ? generateClaudeMd(config)
+        : generateAgentsMd(config),
     });
   }
 
