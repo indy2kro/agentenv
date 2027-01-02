@@ -1,6 +1,6 @@
 # Improvement Backlog — 2027-01-02
 
-Target: 40 · Found: 48 deduplicated items · Completed: 15/48
+Target: 40 · Found: 48 deduplicated items · Completed: 16/48
 
 > **How to use this document — read before implementing anything.**
 > As you finish each item, change `- [ ]` to `- [x]`, append ` ✅ <commit-sha>`,
@@ -92,7 +92,7 @@ Each item is counted once, under the area of its first reference.
   **Reproduced**: `~/bin/x.exe` exists, yet `status` says `MISSING on disk` and exits 1. The wizard does expand `~`, so it accepts the path.
 - [ ] **BUG-15** The committed `mise.toml` depends on the OS that ran `apply` — `toolchain/mise.ts:138-146` · effort M · impact med
   **Reproduced**: on Windows, enabled `jless` and `ripgrep_all` are left out, so Windows and Linux teammates keep rewriting each other's file. Check whether mise's per-tool `os` option covers this, and emit every tool with it.
-- [ ] **BUG-16** Plain `agentenv update` exits 1 when mise can't update itself, e.g. a winget install — `commands/update.ts:189-203`, `toolchain/mise.ts:671-690` · effort S · impact med
+- [x] **BUG-16** Plain `agentenv update` exits 1 when mise can't update itself, e.g. a winget install — `commands/update.ts:189-203`, `toolchain/mise.ts:671-690` · effort S · impact med ✅ b25874d
   The message itself says winget doesn't support self-update, but the run still counts as failed even if every tool was upgraded. Make it a warning with the package manager's command, unless `--self` was passed.
 - [ ] **BUG-17** `status` can show Gemini, Codex or Cline as configured when they aren't — `commands/agent-files.ts:27-31,44,57-61` · effort S · impact med
   Any `~/.gemini/GEMINI.md` counts, including the user's own. Codex and Cline both check the same project `RTK.md`, so wiring one marks the other as done. Check for rtk's own content, as `claude_code` and `vibe` do.
