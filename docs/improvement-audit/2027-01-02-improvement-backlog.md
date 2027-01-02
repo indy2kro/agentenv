@@ -1,6 +1,6 @@
 # Improvement Backlog — 2027-01-02
 
-Target: 40 · Found: 48 deduplicated items · Completed: 6/48
+Target: 40 · Found: 48 deduplicated items · Completed: 7/48
 
 > **How to use this document — read before implementing anything.**
 > As you finish each item, change `- [ ]` to `- [x]`, append ` ✅ <commit-sha>`,
@@ -74,7 +74,7 @@ Each item is counted once, under the area of its first reference.
   **Reproduced** for rtk: with `codex_cli = false` under `[rtk.init]`, apply still ran `rtk init --codex`. For `git_bash_path`, a search finds no use outside the schema. Honor both, or remove them from the schema and docs.
 - [x] **BUG-06** Unwiring Claude Code deletes the user's own hooks when they share an entry with rtk's — `adapters/claude.ts:187-202` · effort S · impact med ✅ a2eeb97
   **Reproduced**: a `Bash` entry holding `my-guard` and `rtk hook claude` was removed whole. Remove only the rtk command, and drop the entry only if it ends up empty.
-- [ ] **BUG-07** `shell-fix --revert` deletes the previous Codex `shell_path` and mise `shims_dir` instead of restoring them — `shell/detector.ts:1291-1318,1367-1403` · effort S · impact med
+- [x] **BUG-07** `shell-fix --revert` deletes the previous Codex `shell_path` and mise `shims_dir` instead of restoring them — `shell/detector.ts:1291-1318,1367-1403` · effort S · impact med ✅ 7772f5e
   **Reproduced**: both were recorded with a `previous` value, both reported as `reverted`, and both files ended up empty. The Claude and OpenCode handlers already restore `previous`.
 - [ ] **BUG-08** Tier 0 ignores `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `XDG_CONFIG_HOME` — `shell/detector.ts:712,771,815,1097,1161,1200` · effort S · impact med
   **Reproduced** for Claude: with `CLAUDE_CONFIG_DIR` set, the fix was written to `~/.claude/settings.json`, which that agent doesn't read. `status` checks the same wrong path and looks fine. Use the helpers in `adapters/agent-dirs.ts`.
