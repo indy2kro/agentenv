@@ -328,6 +328,19 @@ export function resolveTier0WriteFiles(mode: 'auto' | 'always' | 'never', isTTY:
   return isTTY;
 }
 
+/** The second line of the success box: claim only what this run did. */
+export function applySuccessSummary(skipMiseInstall: boolean, only?: ApplyStep[]): string {
+  const skipped = only ? APPLY_STEPS.filter((step) => !only.includes(step)) : [];
+  const notInstalled = 'tools were not installed (--skip-mise-install)';
+  if (only && skipped.length > 0) {
+    const ran = `ran only: ${only.join(', ')} (skipped: ${skipped.join(', ')})`;
+    return skipMiseInstall && only.includes('tools') ? `${ran}; ${notInstalled}` : ran;
+  }
+  return skipMiseInstall
+    ? `files written; ${notInstalled}`
+    : 'everything is configured and verified';
+}
+
 /**
  * Whether step 3 (mise install/verify) should run: only when mise.toml was
  * actually written (there'd be nothing to install otherwise) and
@@ -337,13 +350,6 @@ export function resolveTier0WriteFiles(mode: 'auto' | 'always' | 'never', isTTY:
  * `errors.length === 0` meant one broken agent shell-fix write silently
  * skipped tool installation entirely.
  */
-/** The second line of the success box: don't claim verification when no tools were installed. */
-export function applySuccessSummary(skipMiseInstall: boolean): string {
-  return skipMiseInstall
-    ? 'files written; tools were not installed (--skip-mise-install)'
-    : 'everything is configured and verified';
-}
-
 export function shouldRunMiseInstall(miseTomlWritten: boolean, skipMiseInstall: boolean): boolean {
   return miseTomlWritten && !skipMiseInstall;
 }
@@ -834,7 +840,7 @@ export const applyCommand = new Command()
       printResult(
         'ok',
         'Apply complete!',
-        applySuccessSummary(options.skipMiseInstall === true),
+        applySuccessSummary(options.skipMiseInstall === true, only.steps),
         result.elapsedMs,
       );
     },

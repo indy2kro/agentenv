@@ -893,6 +893,15 @@ describe('buildApplyDryRunPlan', () => {
 });
 
 describe('applySuccessSummary', () => {
+  it('says which steps ran when --only left some out', () => {
+    assert.equal(applySuccessSummary(false, ['files']), 'ran only: files (skipped: tools, agents)');
+    assert.match(
+      applySuccessSummary(true, ['files', 'tools']),
+      /skipped: agents.*--skip-mise-install/,
+    );
+    assert.match(applySuccessSummary(false, ['files', 'tools', 'agents']), /verified/);
+  });
+
   it('claims verification only when tools were actually installed and verified', () => {
     assert.match(applySuccessSummary(false), /verified/);
     assert.doesNotMatch(applySuccessSummary(true), /verified/);
