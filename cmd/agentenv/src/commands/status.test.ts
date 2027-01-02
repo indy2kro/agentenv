@@ -919,3 +919,29 @@ describe('gatherStatus — whose wiring is it', () => {
     assert.deepEqual(await configured({ '.gemini/settings.json': settings }), ['gemini_cli']);
   });
 });
+
+describe('renderStatus: invalid config', () => {
+  const gather = (custom_tools: AgentenvConfig['custom_tools']) =>
+    gatherStatus({
+      findConfigPath: () => '/tmp/agentenv.toml',
+      loadConfig: () => ({ ...noopConfig, custom_tools }),
+      resolveScopeDir: () => '/tmp',
+      getEnabledAgents: () => [],
+      detectShell: () =>
+        ({
+          isWindows: false,
+          isPosixCompatible: true,
+          currentShell: 'bash',
+          missingUtilities: [],
+        }) as never,
+      fileExists: () => true,
+      hasManagedMarker: () => true,
+    });
+
+  it('prints each validation error, in the full and the short report', async () => {
+    const report = await gather([{ name: '', description: 'x', mise_source: 'github:a/b' }]);
+    const line = /^ {2}error: A custom tool entry is missing its "name"$/m;
+    assert.match(renderStatus(report), line);
+    assert.match(renderStatusShort(report), line);
+  });
+});

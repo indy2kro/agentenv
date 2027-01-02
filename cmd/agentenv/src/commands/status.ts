@@ -627,6 +627,7 @@ export function renderStatusShort(report: StatusReport): string {
   if (report.validation.warnings.length > 0) {
     chunks.push(`Warnings: ${report.validation.warnings.length}`);
   }
+  for (const error of report.validation.errors) chunks.push(theme.fail(`  error: ${error}`));
   for (const warning of report.validation.warnings)
     chunks.push(theme.warn(`  warning: ${warning}`));
   return `${chunks.join('\n')}\n`;
@@ -657,6 +658,7 @@ export function renderStatus(report: StatusReport): string {
       ? theme.ok(validationSummary)
       : theme.fail(validationSummary),
   );
+  for (const error of report.validation.errors) chunks.push(theme.fail(`  error: ${error}`));
   for (const warning of report.validation.warnings)
     chunks.push(theme.warn(`  warning: ${warning}`));
   chunks.push(`RTK command rewriting: ${report.rtkEnabled ? 'enabled' : 'disabled'}`);
