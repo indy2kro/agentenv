@@ -42,6 +42,7 @@ import {
   satisfiesPin,
 } from '../toolchain/mise.js';
 import type { ToolResolvability } from '../toolchain/mise.js';
+import { expandHome } from '../utils/paths.js';
 import { colorizeLine, failGlyph, successGlyph, theme } from '../ui/theme.js';
 import { renderLogo, resolveResultLine, setQuietEnabled } from '../ui/output.js';
 import type { ResultBoxContent } from '../ui/output.js';
@@ -236,7 +237,7 @@ function customToolStatus(
 ): { status: string; drift: boolean } {
   if (tool.already_installed) {
     const candidate = customToolPath(tool);
-    const pathExists = candidate !== undefined && exists(candidate);
+    const pathExists = candidate !== undefined && exists(expandHome(candidate));
     return {
       status: candidate && pathExists ? `present (${candidate})` : 'MISSING on disk',
       drift: !pathExists,

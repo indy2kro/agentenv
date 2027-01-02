@@ -830,3 +830,36 @@ describe('gatherStatus — version pins', () => {
     assert.match(text, /drift: version 1\.7 configured, 1\.70\.0 installed/);
   });
 });
+
+describe('gatherStatus — custom tool paths', () => {
+  it('expands ~ like the wizard does', async () => {
+    const report = await gatherStatus({
+      findConfigPath: () => '/tmp/agentenv.toml',
+      loadConfig: () => ({
+        ...noopConfig,
+        custom_tools: [
+          {
+            name: 'x',
+            description: 'x',
+            already_installed: true,
+            path_windows: '~/bin/x',
+            path_macos: '~/bin/x',
+            path_linux: '~/bin/x',
+          },
+        ],
+      }),
+      resolveScopeDir: () => '/tmp',
+      getEnabledAgents: () => [],
+      detectShell: () =>
+        ({
+          isWindows: false,
+          isPosixCompatible: true,
+          currentShell: 'bash',
+          missingUtilities: [],
+        }) as never,
+      fileExists: (file) => !file.startsWith('~'),
+      hasManagedMarker: () => true,
+    });
+    assert.equal(report.customTools[0].drift, false, report.customTools[0].status);
+  });
+});

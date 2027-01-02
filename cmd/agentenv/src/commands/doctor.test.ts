@@ -902,3 +902,20 @@ describe('gatherDoctor — layered user config', () => {
     );
   });
 });
+
+describe('gatherDoctor — custom tool paths', () => {
+  it('expands ~ like the wizard does', () => {
+    const tool = { path_windows: '~/bin/x', path_macos: '~/bin/x', path_linux: '~/bin/x' };
+    const sections = gatherDoctor(
+      undefined,
+      baseDeps({
+        existsSync: (file) => !String(file).startsWith('~'),
+        loadConfig: () => ({
+          ...DEFAULT_CONFIG,
+          custom_tools: [{ name: 'x', description: 'x', already_installed: true, ...tool }],
+        }),
+      }),
+    );
+    assert.equal(section(sections, 'Custom tools')?.items[0].status, 'ok');
+  });
+});

@@ -16,6 +16,7 @@ import {
   writeFileWithRetry,
   writeFileWithVerify,
 } from '../utils/fs-retry.js';
+import { expandHome } from '../utils/paths.js';
 import { FALLBACK_REQUIRED_TOOLS, isPlatformUnsupported, requiresFallback } from './fallbacks.js';
 import { failGlyph, successGlyph } from '../ui/theme.js';
 import {
@@ -263,7 +264,7 @@ export function shimsDir(): string {
 /** The directory a `shims_dir` value means to mise, or null when mise can't use it. */
 export function usableShimsDir(value: string | null | undefined): string | null {
   if (!value || value.trim() === '') return null;
-  const expanded = expandLeadingTilde(value);
+  const expanded = expandHome(value);
   return path.isAbsolute(expanded) ? expanded : null;
 }
 
@@ -273,17 +274,6 @@ function configuredShimsDir(): string | null {
   } catch {
     return null; // no global config yet
   }
-}
-
-/**
- * Expand a single leading `~` (bare or `~/…`/`~\…`) to the home directory,
- * mirroring mise's `replace_path` for path-valued env vars. Anything else is
- * returned unchanged.
- */
-function expandLeadingTilde(p: string): string {
-  if (p === '~') return os.homedir();
-  if (p.startsWith('~/') || p.startsWith('~\\')) return path.join(os.homedir(), p.slice(2));
-  return p;
 }
 
 /**
@@ -299,7 +289,7 @@ function expandLeadingTilde(p: string): string {
  */
 export function miseGlobalConfigDir(): string {
   const override = process.env.MISE_CONFIG_DIR;
-  if (override && override.trim() !== '') return expandLeadingTilde(override);
+  if (override && override.trim() !== '') return expandHome(override);
   const xdg = process.env.XDG_CONFIG_HOME;
   if (xdg && path.isAbsolute(xdg)) return path.join(xdg, 'mise');
   return path.join(os.homedir(), '.config', 'mise');

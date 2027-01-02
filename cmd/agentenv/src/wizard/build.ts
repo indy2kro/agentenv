@@ -20,9 +20,8 @@ import type {
 } from '../config/schema.js';
 import { isDeepStrictEqual } from 'node:util';
 import * as fs from 'fs';
-import * as os from 'os';
-import * as path from 'path';
 import { requiresFallback } from '../toolchain/fallbacks.js';
+import { expandHome } from '../utils/paths.js';
 
 export const AGENT_OPTIONS: Array<{ value: AgentKey; label: string }> = [
   { value: 'claude_code', label: 'Claude Code' },
@@ -272,13 +271,7 @@ export function missingCustomToolPaths(paths: {
   for (const value of Object.values(paths)) {
     const raw = value.trim();
     if (!raw) continue;
-    const expanded =
-      raw === '~'
-        ? os.homedir()
-        : raw.startsWith('~/') || raw.startsWith('~\\')
-          ? path.join(os.homedir(), raw.slice(2))
-          : raw;
-    if (!fs.existsSync(expanded)) missing.push(raw);
+    if (!fs.existsSync(expandHome(raw))) missing.push(raw);
   }
   return missing;
 }

@@ -57,6 +57,7 @@ import {
 import { checkRtkInstallation } from '../toolchain/rtk.js';
 import { requestedInstructionFiles } from '../generate/agentsmd.js';
 import { userScopeInstructionFiles } from './apply.js';
+import { expandHome } from '../utils/paths.js';
 
 export type DoctorStatus = 'ok' | 'warn' | 'fail';
 
@@ -646,7 +647,7 @@ export function gatherDoctor(sectionFilter?: string, deps: GatherDoctorDeps = {}
             : platform === 'darwin'
               ? tool.path_macos
               : tool.path_linux;
-        return where && existsSync(where)
+        return where && existsSync(expandHome(where))
           ? { status: 'ok', label: tool.name, detail: where }
           : {
               status: 'warn',
