@@ -1,6 +1,6 @@
 # Improvement Backlog — 2027-01-02
 
-Target: 40 · Found: 48 deduplicated items · Completed: 7/48
+Target: 40 · Found: 48 deduplicated items · Completed: 8/48
 
 > **How to use this document — read before implementing anything.**
 > As you finish each item, change `- [ ]` to `- [x]`, append ` ✅ <commit-sha>`,
@@ -78,7 +78,7 @@ Each item is counted once, under the area of its first reference.
   **Reproduced**: both were recorded with a `previous` value, both reported as `reverted`, and both files ended up empty. The Claude and OpenCode handlers already restore `previous`.
 - [ ] **BUG-08** Tier 0 ignores `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `XDG_CONFIG_HOME` — `shell/detector.ts:712,771,815,1097,1161,1200` · effort S · impact med
   **Reproduced** for Claude: with `CLAUDE_CONFIG_DIR` set, the fix was written to `~/.claude/settings.json`, which that agent doesn't read. `status` checks the same wrong path and looks fine. Use the helpers in `adapters/agent-dirs.ts`.
-- [ ] **BUG-09** A comment after a table header makes the line-based TOML editors add a second table — `toolchain/mise.ts:445,469`, `shell/detector.ts:884,1129` · effort S · impact med
+- [x] **BUG-09** A comment after a table header makes the line-based TOML editors add a second table — `toolchain/mise.ts:445,469`, `shell/detector.ts:884,1129` · effort S · impact med ✅ 6fa207b
   **Reproduced** for mise: `[settings] # mine` got a second `[settings]`, which is invalid TOML in the global mise config. The Codex `[windows]` editor uses the same exact match. Share one header matcher.
 - [ ] **BUG-10** `apply` replaces a `shims_dir` the user set in the global mise config — `toolchain/mise.ts:223-230,442-461` · effort S · impact med
   **Reproduced**. Only the `MISE_SHIMS_DIR` environment variable is honored. Read the configured value first and use it as the shims directory.
