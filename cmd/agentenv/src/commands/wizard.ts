@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { checkbox, confirm, input, select, Separator } from '@inquirer/prompts';
 import { detectInstalledAgents } from '../adapters/detect.js';
-import { DEFAULT_CONFIG, diffConfigs, loadConfig } from '../config/schema.js';
+import { DEFAULT_CONFIG, diffConfigs, loadConfig, validateConfig } from '../config/schema.js';
 import type { AgentKey, AgentenvConfig, CustomTool } from '../config/schema.js';
 import { configFilePath, findConfigPath, userConfigDir } from '../config/scopes.js';
 import { saveAndApply } from './setup.js';
@@ -24,6 +24,7 @@ import {
 } from '../toolchain/mise.js';
 import { theme } from '../ui/theme.js';
 import { renderLogo, resolveResultLine } from '../ui/output.js';
+import { reportValidation } from '../ui/report.js';
 
 /**
  * Injectable seams for `runConfigWizard()`. Every field defaults to the real
@@ -146,7 +147,18 @@ export async function runConfigWizard(deps: WizardDeps = {}): Promise<void> {
   const addedTools: CustomTool[] = [];
   let addCustom = await confirmFn({ message: 'Add a custom binary?', default: false });
   while (addCustom) {
-    const name = await inputFn({ message: 'Tool name (e.g. "my-tool"):' });
+    const takenNames = [...(existing.custom_tools ?? []), ...addedTools].map((tool) => tool.name);
+    const name = (
+      await inputFn({
+        message: 'Tool name (e.g. "my-tool"):',
+        validate: (value) => {
+          if (value.trim() === '') return 'Enter a name.';
+          return takenNames.includes(value.trim())
+            ? `There is already a custom binary named "${value.trim()}".`
+            : true;
+        },
+      })
+    ).trim();
     const description = await inputFn({ message: 'Description (optional):', default: '' });
     const alreadyInstalled = await confirmFn({ message: 'Already installed?', default: true });
 
@@ -198,7 +210,13 @@ export async function runConfigWizard(deps: WizardDeps = {}): Promise<void> {
         }
       }
     } else {
-      const miseSource = await inputFn({ message: 'mise source (e.g. github:owner/repo):' });
+      const miseSource = (
+        await inputFn({
+          message: 'mise source (e.g. github:owner/repo):',
+          validate: (value) =>
+            value.trim() === '' ? 'Enter the source mise should install it from.' : true,
+        })
+      ).trim();
       const version = await inputFn({ message: 'Version (default: latest):', default: 'latest' });
       addedTools.push({
         name,
@@ -322,6 +340,12 @@ export async function runConfigWizard(deps: WizardDeps = {}): Promise<void> {
     integrations,
     base: target,
   });
+  const report = validateConfig(config);
+  if (report.errors.length > 0) {
+    reportValidation(report, 'Configuration invalid — not saving.');
+    process.exitCode = 1;
+    return;
+  }
   const diff = diffConfigs(file === foundConfig ? existing : (target ?? existing), config);
 
   console.log('\nConfiguration summary:');

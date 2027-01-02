@@ -493,3 +493,61 @@ describe('runConfigWizard — layered user config', () => {
     assert.equal(saved?.tools?.ripgrep, true);
   });
 });
+
+describe('runConfigWizard: custom tool validation', () => {
+  const NAME = 'Tool name (e.g. "my-tool"):';
+  const SOURCE = 'mise source (e.g. github:owner/repo):';
+  type Validate = (value: string) => string | boolean;
+
+  const runWith = async (miseSource: string) => {
+    const { deps } = fakePrompts({
+      ...HAPPY_PATH_ANSWERS,
+      'Add a custom binary?': true,
+      'Already installed?': false,
+      'Add another custom binary?': false,
+    });
+    const validators: Record<string, Validate | undefined> = {};
+    const typed: Record<string, string> = { [NAME]: ' mine ', [SOURCE]: miseSource };
+    const saves: AgentenvConfig[] = [];
+    const savedExitCode = process.exitCode;
+    process.exitCode = undefined;
+    const { errors } = await withCapturedOutput(() =>
+      runConfigWizard(
+        baseDeps({
+          ...deps,
+          loadConfig: () => ({
+            ...DEFAULT_CONFIG,
+            custom_tools: [{ name: 'taken', description: 'x', mise_source: 'github:a/b' }],
+          }),
+          input: (async (options: { message: string; validate?: Validate }) => {
+            validators[options.message] = options.validate;
+            return typed[options.message] ?? 'x';
+          }) as unknown as typeof input,
+          saveAndApply: async (config) => {
+            saves.push(config);
+          },
+        }),
+      ),
+    );
+    const exitCode = process.exitCode;
+    process.exitCode = savedExitCode;
+    return { validators, saves, errors, exitCode };
+  };
+
+  it('rejects an empty or duplicate name and an empty mise source at the prompt', async () => {
+    const { validators, saves } = await runWith('github:me/mine');
+    assert.notEqual(validators[NAME]?.('  ') ?? true, true);
+    assert.notEqual(validators[NAME]?.('taken') ?? true, true);
+    assert.equal(validators[NAME]?.('mine'), true);
+    assert.notEqual(validators[SOURCE]?.(' ') ?? true, true);
+    assert.equal(validators[SOURCE]?.('github:me/mine'), true);
+    assert.ok(saves[0].custom_tools?.some((tool) => tool.name === 'mine'));
+  });
+
+  it('does not save a configuration the next command would reject', async () => {
+    const { saves, errors, exitCode } = await runWith('');
+    assert.equal(saves.length, 0);
+    assert.equal(exitCode, 1);
+    assert.match(errors.join('\n'), /custom tool "mine"/);
+  });
+});
