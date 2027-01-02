@@ -787,3 +787,46 @@ describe('gatherStatus — agents turned off under rtk.init', () => {
     );
   });
 });
+
+describe('gatherStatus — version pins', () => {
+  const jq = async (pin: string, versions: string[]) => {
+    const report = await gatherStatus({
+      findConfigPath: () => '/tmp/agentenv.toml',
+      loadConfig: () => ({ ...noopConfig, tools: { jq: true }, tool_versions: { jq: pin } }),
+      resolveScopeDir: () => '/tmp',
+      getEnabledAgents: () => [],
+      getInstalledToolState: () => ({ jq: { installed: true, versions } }),
+      resolveBinary: () => '/shims/jq',
+      shimExists: () => true,
+      detectShell: () =>
+        ({
+          isWindows: false,
+          isPosixCompatible: true,
+          currentShell: 'bash',
+          missingUtilities: [],
+        }) as never,
+      fileExists: () => true,
+      hasManagedMarker: () => true,
+    });
+    return { tool: report.tools[0], text: renderStatus(report) };
+  };
+
+  it('accepts any version a partial pin resolves to', async () => {
+    const { tool, text } = await jq('1.7', ['1.7.1', '1.8.0']);
+    assert.equal(tool.drift, false);
+    assert.equal(tool.installed, '1.7.1');
+    assert.doesNotMatch(text, /drift: version/);
+  });
+
+  it('treats a "latest" pin as unpinned', async () => {
+    const { tool } = await jq('latest', ['1.8.0']);
+    assert.equal(tool.drift, false);
+    assert.equal(tool.pinned, null);
+  });
+
+  it('still reports a version outside the pin', async () => {
+    const { tool, text } = await jq('1.7', ['1.70.0']);
+    assert.equal(tool.drift, true);
+    assert.match(text, /drift: version 1\.7 configured, 1\.70\.0 installed/);
+  });
+});

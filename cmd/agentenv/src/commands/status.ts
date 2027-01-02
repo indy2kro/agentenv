@@ -39,6 +39,7 @@ import {
   shimExists,
   toolAvailabilityClassification,
   miseTomlPathFor,
+  satisfiesPin,
 } from '../toolchain/mise.js';
 import type { ToolResolvability } from '../toolchain/mise.js';
 import { colorizeLine, failGlyph, successGlyph, theme } from '../ui/theme.js';
@@ -395,17 +396,18 @@ export async function gatherStatus(deps: StatusDeps = {}): Promise<StatusReport>
     // A tool only the user config enables is declared (and pinned) there.
     const declaredHere = fileConfig.tools?.[key] === true;
     const pins = (declaredHere ? fileConfig : config).tool_versions;
-    const pinned = pins?.[key] ?? PINNED_TOOL_VERSIONS[miseName] ?? null;
+    const pin = pins?.[key] ?? PINNED_TOOL_VERSIONS[miseName] ?? 'latest';
+    const pinned = pin === 'latest' ? null : pin;
     const installedVersions = state?.versions ?? [];
+    const matching =
+      pinned === null
+        ? undefined
+        : installedVersions.find((version) => satisfiesPin(version, pinned));
     const installed =
       hasVersionData && installedVersions.length > 0
-        ? installedVersions[installedVersions.length - 1]
+        ? (matching ?? installedVersions[installedVersions.length - 1])
         : null;
-    const versionDrift =
-      pinned !== null &&
-      installed !== null &&
-      installedVersions.length > 0 &&
-      !installedVersions.includes(pinned);
+    const versionDrift = pinned !== null && installed !== null && matching === undefined;
     return {
       key,
       binary,
@@ -707,9 +709,9 @@ export function renderStatus(report: StatusReport): string {
     const versionTail = !tool.found
       ? ''
       : tool.pinned !== null
-        ? tool.installed !== null && tool.installed !== tool.pinned
+        ? tool.drift && tool.installed !== null
           ? `   <- drift: version ${tool.pinned} configured, ${tool.installed} installed`
-          : ` (${tool.pinned} installed)`
+          : ` (${tool.installed ?? tool.pinned} installed)`
         : tool.installed !== null
           ? ` (${tool.installed})`
           : '';

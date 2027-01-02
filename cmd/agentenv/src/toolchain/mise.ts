@@ -111,6 +111,18 @@ export const PINNED_TOOL_VERSIONS: Record<string, string> = {
 };
 
 /**
+ * Whether an installed version is one mise could have picked for `pin`: a
+ * partial pin ("1.7") matches every release under it. Selectors that aren't
+ * plain versions ("ref:main", "lts") can't be judged and count as matching.
+ */
+export function satisfiesPin(installed: string, pin: string): boolean {
+  const bare = (version: string): string => version.replace(/^v(?=\d)/, '');
+  const wanted = bare(pin);
+  if (!/^\d/.test(wanted)) return true;
+  return bare(installed) === wanted || bare(installed).startsWith(`${wanted}.`);
+}
+
+/**
  * Generate mise.toml content from agentenv config
  */
 export function generateMiseToml(
