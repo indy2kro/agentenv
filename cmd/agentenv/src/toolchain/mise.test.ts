@@ -7,6 +7,7 @@ import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 import {
   ensureDirOnWindowsUserPath,
+  ensureGlobalShimsDir,
   MISE_TOOL_NAMES,
   generateMiseToml,
   getShimsDirValue,
@@ -338,12 +339,17 @@ describe('shimsDir resolution', () => {
     else process.env.MISE_SHIMS_DIR = saved;
   };
   const withOverride = (value: string | undefined, fn: () => void) => {
+    // Away from this machine's own global mise config, which may set shims_dir.
+    const savedConfigDir = process.env.MISE_CONFIG_DIR;
+    process.env.MISE_CONFIG_DIR = path.join(os.tmpdir(), 'agentenv-no-mise-config');
     if (value === undefined) delete process.env.MISE_SHIMS_DIR;
     else process.env.MISE_SHIMS_DIR = value;
     try {
       fn();
     } finally {
       restore();
+      if (savedConfigDir === undefined) delete process.env.MISE_CONFIG_DIR;
+      else process.env.MISE_CONFIG_DIR = savedConfigDir;
     }
   };
   const defaultDir = () => path.join(os.homedir(), '.local', 'bin');
@@ -898,5 +904,52 @@ describe('global mise config with comments on its table headers', () => {
     const written = upsertShimsDir(own, '/shims');
     assert.equal(getShimsDirValue(written), '/shims');
     assert.equal(removeShimsDirValue(written), own);
+  });
+});
+
+describe('a shims_dir the user set in the global mise config', () => {
+  const KEYS = ['MISE_CONFIG_DIR', 'MISE_SHIMS_DIR'] as const;
+  const withConfig = (content: string, fn: (file: string) => void) => {
+    const saved = KEYS.map((key) => [key, process.env[key]] as const);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentenv-misecfg-'));
+    const file = path.join(dir, 'config.toml');
+    fs.writeFileSync(file, content);
+    process.env.MISE_CONFIG_DIR = dir;
+    delete process.env.MISE_SHIMS_DIR;
+    try {
+      fn(file);
+    } finally {
+      for (const [key, value] of saved) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  };
+
+  it('is used as the shims directory and left alone', () => {
+    const content = "[settings]\nshims_dir = '~/my-shims' # mine\n";
+    withConfig(content, (file) => {
+      assert.equal(shimsDir(), path.join(os.homedir(), 'my-shims'));
+      assert.equal(ensureGlobalShimsDir().success, true);
+      assert.equal(fs.readFileSync(file, 'utf-8'), content);
+    });
+  });
+
+  it('is left alone when MISE_SHIMS_DIR overrides it', () => {
+    const content = '[settings]\nshims_dir = "/mine"\n';
+    withConfig(content, (file) => {
+      const override = path.join(os.tmpdir(), 'agentenv-env-shims');
+      process.env.MISE_SHIMS_DIR = override;
+      assert.equal(shimsDir(), override);
+      ensureGlobalShimsDir();
+      assert.equal(fs.readFileSync(file, 'utf-8'), content);
+    });
+  });
+
+  it('is replaced when mise could not use it (a relative path)', () => {
+    withConfig('[settings]\nshims_dir = "shims"\n', (file) => {
+      ensureGlobalShimsDir();
+      assert.match(fs.readFileSync(file, 'utf-8'), /shims_dir = ".*\/\.local\/bin"/);
+    });
   });
 });

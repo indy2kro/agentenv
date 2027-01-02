@@ -236,17 +236,31 @@ export function removeLegacyUserMiseToml(baseDir: string): string | null {
  *
  * Precedence mirrors mise: a non-empty, absolute `MISE_SHIMS_DIR` env var wins
  * (mise binds it to the `shims_dir` setting, which must resolve to an absolute
- * path), else the default agentenv writes into the global config (`~/.local/bin`).
- * Honoring the override keeps agentenv's shim-existence checks pointed at the
+ * path), then a `shims_dir` already in the global config, else the default
+ * agentenv writes there (`~/.local/bin`). Honoring the override keeps agentenv's shim-existence checks pointed at the
  * directory mise actually populates instead of the configured default.
  */
 export function shimsDir(): string {
-  const override = process.env.MISE_SHIMS_DIR;
-  if (override && override.trim() !== '') {
-    const expanded = expandLeadingTilde(override);
-    if (path.isAbsolute(expanded)) return expanded;
+  return (
+    usableShimsDir(process.env.MISE_SHIMS_DIR) ??
+    configuredShimsDir() ??
+    path.join(os.homedir(), '.local', 'bin')
+  );
+}
+
+/** The directory a `shims_dir` value means to mise, or null when mise can't use it. */
+export function usableShimsDir(value: string | null | undefined): string | null {
+  if (!value || value.trim() === '') return null;
+  const expanded = expandLeadingTilde(value);
+  return path.isAbsolute(expanded) ? expanded : null;
+}
+
+function configuredShimsDir(): string | null {
+  try {
+    return usableShimsDir(getShimsDirValue(fs.readFileSync(miseGlobalConfigPath(), 'utf-8')));
+  } catch {
+    return null; // no global config yet
   }
-  return path.join(os.homedir(), '.local', 'bin');
 }
 
 /**
@@ -483,8 +497,8 @@ export function removeShimsDirValue(content: string): string {
 }
 
 /**
- * Ensure mise's GLOBAL config declares the shims_dir agentenv relies on, and
- * tell the user whether the shims dir is actually on PATH. Idempotent.
+ * Ensure mise's GLOBAL config declares a shims_dir (one the user already set is
+ * kept), and tell the user whether the shims dir is actually on PATH. Idempotent.
  *
  * When `statePath` is given, a change made here is recorded in the shell-fix
  * manifest (agent `mise`) so `agentenv shell-fix --revert` can undo it. The
@@ -501,7 +515,9 @@ export function ensureGlobalShimsDir(statePath?: string): {
   try {
     fs.mkdirSync(miseGlobalConfigDir(), { recursive: true });
     const existing = fs.existsSync(configPath) ? fs.readFileSync(configPath, 'utf-8') : '';
-    const updated = upsertShimsDir(existing, dir);
+    // A working value is the user's choice (or ours from an earlier run): keep it.
+    const configured = getShimsDirValue(existing);
+    const updated = usableShimsDir(configured) ? existing : upsertShimsDir(existing, dir);
     if (updated !== existing) {
       writeFileWithRetry(configPath, updated);
       if (statePath) {
@@ -520,7 +536,7 @@ export function ensureGlobalShimsDir(statePath?: string): {
     }
     return {
       success: true,
-      message: `mise: shims_dir already set (${tomlPath(dir)}); ${pathLine}`,
+      message: `mise: shims_dir already set (${configured}); ${pathLine}`,
     };
   } catch (err) {
     return {

@@ -52,6 +52,7 @@ import {
   shimsDirOnPath,
   findShadowedShims,
   toolAvailabilityClassification,
+  usableShimsDir,
 } from '../toolchain/mise.js';
 import { checkRtkInstallation } from '../toolchain/rtk.js';
 import { requestedInstructionFiles } from '../generate/agentsmd.js';
@@ -359,8 +360,16 @@ export function gatherDoctor(sectionFilter?: string, deps: GatherDoctorDeps = {}
   if (existsSync(globalConfigPath)) globalConfig = readFileSync(globalConfigPath, 'utf-8');
   const shimsValue = globalConfig === null ? null : getShimsDirValue(globalConfig);
   const expected = norm(shimsDirFn());
-  if (shimsValue && norm(shimsValue) === expected) {
+  const configuredShims = usableShimsDir(shimsValue);
+  if (configuredShims && norm(configuredShims) === expected) {
     miseItems.push({ status: 'ok', label: 'shims_dir', detail: shimsDirFn() });
+  } else if (configuredShims) {
+    // apply keeps a working value, so only the user can settle this one.
+    miseItems.push({
+      status: 'fail',
+      label: 'shims_dir',
+      detail: `${configuredShims} in ${globalConfigPath}, but MISE_SHIMS_DIR points to ${shimsDirFn()} — make them match or unset MISE_SHIMS_DIR`,
+    });
   } else {
     miseItems.push({
       status: 'fail',
