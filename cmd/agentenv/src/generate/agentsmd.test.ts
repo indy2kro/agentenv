@@ -10,6 +10,7 @@ import {
   removeMarkerBlock,
   updateWithMarkers,
 } from './agentsmd.js';
+import { DEFAULT_CONFIG } from '../config/schema.js';
 import type { AgentenvConfig } from '../config/schema.js';
 
 const start = '<!-- agentenv-managed-start -->';
@@ -270,7 +271,7 @@ describe('generated AGENTS.md tool listing', () => {
     assert.doesNotMatch(userOutput, /this repository/);
     assert.doesNotMatch(userOutput, /repo root/);
     assert.match(userOutput, /configured globally by agentenv/);
-    assert.match(userOutput, /agentenv user config directory/);
+    assert.match(userOutput, /run `agentenv apply --scope user`/);
   });
 });
 
@@ -479,5 +480,13 @@ describe('generateAgentsMd — honesty about what is installed and wired', () =>
     const md = generateAgentsMd(base);
     const block = md.slice(md.indexOf(start), md.indexOf(end));
     assert.match(block, /overwritten on apply/);
+  });
+});
+
+describe('recovery advice for a missing tool', () => {
+  it('sends user-scope agents to agentenv, not to a directory mise does not read', () => {
+    const content = generateAgentsMd({ ...DEFAULT_CONFIG, scope: 'user' });
+    assert.match(content, /If a listed tool is missing, run `agentenv apply --scope user`/);
+    assert.doesNotMatch(content, /mise install/);
   });
 });

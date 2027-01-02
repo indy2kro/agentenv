@@ -213,7 +213,7 @@ export function generateAgentsMd(config: AgentenvConfig): string {
     );
     lines.push('- Tools are managed via [mise](https://mise.jdx.dev)');
     lines.push(
-      '- If a listed tool is missing, run `mise trust` and `mise install` in your agentenv user config directory (`~/.config/agentenv` by default, or `$XDG_CONFIG_HOME/agentenv`)',
+      '- If a listed tool is missing, run `agentenv apply --scope user` (from any directory)',
     );
   } else {
     lines.push(
