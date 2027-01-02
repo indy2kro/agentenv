@@ -182,6 +182,18 @@ export async function doUpdate(
       const result = await runMiseSelfUpdateFn();
       if (result.success) {
         log(`  mise self-update: ${result.output || 'already up to date'}`);
+      } else if (options.self !== true) {
+        // Not what the user came for, and normal for a packaged mise: the tool
+        // upgrade below still decides whether the run succeeded.
+        const command =
+          process.platform === 'win32'
+            ? '`winget upgrade jdx.mise` or `scoop update mise`'
+            : process.platform === 'darwin'
+              ? '`brew upgrade mise`'
+              : "your distribution's package manager";
+        log(
+          `  Warning: mise could not update itself: ${result.output || 'no output'}. If a package manager installed it, update it there (e.g. ${command}).`,
+        );
       } else {
         logErr(
           `  mise self-update failed: ${result.output || 'no output'} (some install methods, e.g. winget, do not support self-update)`,

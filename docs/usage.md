@@ -188,7 +188,7 @@ Unattended: updates mise itself and the mise-managed tools in your config.
 Pinned tools (`tool_versions`) are never moved.
 
 ```sh
-agentenv update            # mise self-update + mise up for enabled tools
+agentenv update            # mise self-update (a warning if mise can't) + mise up for enabled tools
 agentenv update --self     # only the mise binary
 agentenv update --tools    # only the tools
 agentenv update --scope project|user
