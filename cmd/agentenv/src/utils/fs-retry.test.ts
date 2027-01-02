@@ -73,6 +73,22 @@ describe('writeFileWithVerify', () => {
 });
 
 describe('backupBeforeFirstEdit', () => {
+  it('never writes through an existing link at the backup path', (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentenv-backup-link-'));
+    const file = path.join(dir, 'mise.toml');
+    const outside = path.join(dir, 'outside');
+    fs.writeFileSync(file, 'content');
+    try {
+      fs.symlinkSync(outside, `${file}.agentenv-backup`, 'file');
+    } catch {
+      t.skip('creating symlinks is not permitted here');
+      return;
+    }
+
+    assert.equal(backupBeforeFirstEdit(file), null);
+    assert.equal(fs.existsSync(outside), false);
+  });
+
   function tempFile(content: string): string {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentenv-backup-'));
     const file = path.join(dir, 'settings.json');
