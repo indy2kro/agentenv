@@ -357,6 +357,20 @@ direnv = false
     );
   });
 
+  it('--scope project finds the config of a parent directory, as status does', () => {
+    const sub = path.join(clean, 'src', 'deep');
+    fs.mkdirSync(sub, { recursive: true });
+    for (const args of [
+      ['apply', '--dry-run'],
+      ['uninstall', '--dry-run'],
+      ['add', 'bat', '--dry-run'],
+      ['remove', 'bat', '--dry-run'],
+    ]) {
+      const result = run([...args, '--scope', 'project', '--json'], sub, noMiseEnv);
+      assert.equal(result.status, 0, `${args.join(' ')}: ${result.stdout}${result.stderr}`);
+    }
+  });
+
   it('rejects an invalid --scope value as a usage error on every scope-taking command', () => {
     for (const args of [
       ['apply', '--scope', 'usre'],

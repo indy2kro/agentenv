@@ -13,11 +13,10 @@ import {
   type AgentKey,
 } from '../config/schema.js';
 import {
-  configFilePath,
-  findConfigPath,
   parseScopeFlag,
   baseDirForConfig,
   userConfigDir,
+  resolveConfigPath,
 } from '../config/scopes.js';
 import type { ScopeValue } from '../config/scopes.js';
 import { RTK_INIT_FLAGS } from '../toolchain/rtk.js';
@@ -584,20 +583,12 @@ export async function doUninstall(options: UninstallCommandOptions): Promise<voi
   };
 
   // 1. Config resolution (mirrors update.ts).
-  let configPath: string | null;
-  if (options.scope) {
-    configPath = configFilePath(options.scope);
-    if (!fs.existsSync(configPath)) {
-      fail(`No agentenv.toml found at ${configPath} (scope ${options.scope}).`);
-      return;
-    }
-  } else {
-    configPath = findConfigPath() ?? null;
-    if (!configPath) {
-      fail('No agentenv.toml found. Run `agentenv setup` first.');
-      return;
-    }
+  const resolved = resolveConfigPath(options.scope);
+  if (resolved.configPath === null) {
+    fail(resolved.error);
+    return;
   }
+  const { configPath } = resolved;
   if (!json) printConfigPath(configPath);
 
   // `config` is what is wired on this machine; `fileConfig`, without the user

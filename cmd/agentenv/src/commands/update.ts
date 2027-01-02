@@ -5,12 +5,7 @@ import * as path from 'path';
 import { loadConfig, validateConfig } from '../config/schema.js';
 import type { AgentenvConfig } from '../config/schema.js';
 import { applyConfiguration } from './apply.js';
-import {
-  configFilePath,
-  findConfigPath,
-  parseScopeFlag,
-  baseDirForConfig,
-} from '../config/scopes.js';
+import { parseScopeFlag, baseDirForConfig, resolveConfigPath } from '../config/scopes.js';
 import type { ScopeValue } from '../config/scopes.js';
 import type { OutdatedTool } from '../toolchain/mise.js';
 import { shellFixStatePath } from '../shell/shell-fix-state.js';
@@ -121,24 +116,14 @@ export async function doUpdate(
   renderLogo();
   log(`Mise: ${getMiseVersionFn()}\n`);
 
-  let configPath: string | null;
-  if (options.scope) {
-    configPath = configFilePath(options.scope);
-    if (!fs.existsSync(configPath)) {
-      logErr(`No agentenv.toml found at ${configPath} (scope ${options.scope}).`);
-      finish(false);
-      process.exitCode = 1;
-      return;
-    }
-  } else {
-    configPath = findConfigPath() ?? null;
-    if (!configPath) {
-      logErr('No agentenv.toml found. Run `agentenv setup` first.');
-      finish(false);
-      process.exitCode = 1;
-      return;
-    }
+  const resolved = resolveConfigPath(options.scope);
+  if (resolved.configPath === null) {
+    logErr(resolved.error);
+    finish(false);
+    process.exitCode = 1;
+    return;
   }
+  const { configPath } = resolved;
   if (!json) printConfigPath(configPath);
 
   let config: AgentenvConfig;

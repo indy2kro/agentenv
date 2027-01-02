@@ -87,6 +87,22 @@ export function findConfigPathInScope(
 }
 
 /**
+ * The config a command should work on, or the message to fail with: the one in
+ * the `--scope` the user passed, otherwise the nearest.
+ */
+export function resolveConfigPath(
+  scope: ScopeValue | undefined,
+): { configPath: string } | { configPath: null; error: string } {
+  const configPath = findConfigPathInScope(scope);
+  if (configPath) return { configPath };
+  if (scope === undefined) {
+    return { configPath: null, error: 'No agentenv.toml found. Run `agentenv setup` first.' };
+  }
+  const where = `${configFilePath(scope)}${scope === 'project' ? ' or in a parent directory' : ''}`;
+  return { configPath: null, error: `No agentenv.toml found at ${where} (scope ${scope}).` };
+}
+
+/**
  * Locate an existing agentenv.toml: project config first — searching `cwd`
  * and its parent directories, so `agentenv status` from `repo/src` still
  * finds `repo/agentenv.toml` — then user/global. Returns the first match, or

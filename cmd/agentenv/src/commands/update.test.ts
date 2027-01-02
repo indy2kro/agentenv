@@ -186,6 +186,20 @@ describe('doUpdate', () => {
     assert.equal(process.exitCode, 0);
   });
 
+  it('--scope project finds the config of a parent directory', async () => {
+    const dir = tempConfig('scope = "project"\n[tools]\nripgrep = false\n');
+    const sub = path.join(dir, 'src', 'deep');
+    fs.mkdirSync(sub, { recursive: true });
+    const { errors } = await withCwd(sub, () =>
+      withCapturedConsole(() => doUpdate({ scope: 'project' }, happyDeps({}))),
+    );
+    process.exitCode = 0;
+    assert.deepEqual(
+      errors.filter((line) => line.includes('No agentenv.toml')),
+      [],
+    );
+  });
+
   it('a failed self-update marks the run failed (exit 1)', async () => {
     const dir = tempConfig('scope = "project"\n[tools]\nripgrep = false\n');
     const { logs, errors } = await withCwd(dir, () =>

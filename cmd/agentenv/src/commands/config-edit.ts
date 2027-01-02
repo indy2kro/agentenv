@@ -17,7 +17,7 @@ import {
   type AgentenvConfig,
 } from '../config/schema.js';
 import { setTomlValues } from '../config/toml-edit.js';
-import { configFilePath, findConfigPath, parseScopeFlag } from '../config/scopes.js';
+import { parseScopeFlag, resolveConfigPath } from '../config/scopes.js';
 import type { ScopeValue } from '../config/scopes.js';
 import { applyConfiguration, buildApplyJsonResult } from './apply.js';
 import { saveAndApply } from './setup.js';
@@ -177,20 +177,12 @@ async function doConfigEdit(
     else fail(message, 2);
   };
 
-  let configPath: string | null;
-  if (options.scope) {
-    configPath = configFilePath(options.scope);
-    if (!fs.existsSync(configPath)) {
-      fail(`No agentenv.toml found at ${configPath} (scope ${options.scope}).`);
-      return;
-    }
-  } else {
-    configPath = findConfigPath() ?? null;
-    if (!configPath) {
-      fail('No agentenv.toml found. Run `agentenv setup` first.');
-      return;
-    }
+  const resolved = resolveConfigPath(options.scope);
+  if (resolved.configPath === null) {
+    fail(resolved.error);
+    return;
   }
+  const { configPath } = resolved;
   if (!json) printConfigPath(configPath);
 
   let config: AgentenvConfig;

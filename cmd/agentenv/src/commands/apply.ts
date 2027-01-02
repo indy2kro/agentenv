@@ -16,12 +16,7 @@ import {
 import type { AdapterConfig, BaseAdapter } from '../adapters/index.js';
 import { getEnabledAgents, loadConfig, rtkEnabledFor, validateConfig } from '../config/schema.js';
 import type { AgentKey } from '../config/schema.js';
-import {
-  configFilePath,
-  findConfigPath,
-  parseScopeFlag,
-  baseDirForConfig,
-} from '../config/scopes.js';
+import { parseScopeFlag, baseDirForConfig, resolveConfigPath } from '../config/scopes.js';
 import type { ScopeValue } from '../config/scopes.js';
 import type { AgentenvConfig } from '../config/schema.js';
 import { SuperpowersAdapter, integrationResultLines } from '../integrations/index.js';
@@ -659,26 +654,14 @@ export const applyCommand = new Command()
       };
 
       let config: AgentenvConfig;
-      let configPath: string | null;
-      if (scope.scope) {
-        configPath = configFilePath(scope.scope);
-        if (!fs.existsSync(configPath)) {
-          const error = `No agentenv.toml found at ${configPath} (scope ${scope.scope}).`;
-          if (json) jsonFail(error);
-          else console.error(error);
-          process.exitCode = 1;
-          return;
-        }
-      } else {
-        configPath = findConfigPath() ?? null;
-        if (!configPath) {
-          const error = 'No agentenv.toml found. Run `agentenv setup` first.';
-          if (json) jsonFail(error);
-          else console.error(error);
-          process.exitCode = 1;
-          return;
-        }
+      const resolved = resolveConfigPath(scope.scope);
+      if (resolved.configPath === null) {
+        if (json) jsonFail(resolved.error);
+        else console.error(resolved.error);
+        process.exitCode = 1;
+        return;
       }
+      const { configPath } = resolved;
       try {
         config = loadConfig(configPath, { layerUserConfig: true });
       } catch (error) {
