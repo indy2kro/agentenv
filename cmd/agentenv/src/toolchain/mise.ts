@@ -8,6 +8,7 @@ import * as os from 'os';
 import * as path from 'path';
 import * as child_process from 'child_process';
 import { AgentenvConfig, BINARY_MAP, TOOL_KEYS, TOOL_TIERS } from '../config/schema.js';
+import { readTomlString, removeTomlLine, upsertTomlLine } from '../config/toml-edit.js';
 import { resolveBinary } from '../adapters/detect.js';
 import {
   backupBeforeFirstEdit,
@@ -459,24 +460,7 @@ export function ensureDirOnWindowsUserPath(
  * user's own comments/settings, and a full TOML round-trip would destroy them.
  */
 export function upsertShimsDir(content: string, dir: string): string {
-  const shimsLine = `shims_dir = "${tomlPath(dir)}"`;
-  const lines = content.split('\n');
-  const headerIdx = lines.findIndex((line) => /^\s*\[settings\]\s*$/.test(line));
-  if (headerIdx === -1) {
-    const trimmed = content.trimEnd();
-    return trimmed === ''
-      ? `[settings]\n${shimsLine}\n`
-      : `${trimmed}\n\n[settings]\n${shimsLine}\n`;
-  }
-  const nextHeader = lines.findIndex((line, i) => i > headerIdx && /^\s*\[[^[]/.test(line));
-  const end = nextHeader === -1 ? lines.length : nextHeader;
-  const existing = lines.slice(headerIdx, end).findIndex((line) => /^\s*shims_dir\s*=/.test(line));
-  if (existing !== -1) {
-    lines[headerIdx + existing] = shimsLine;
-    return lines.join('\n');
-  }
-  lines.splice(headerIdx + 1, 0, shimsLine);
-  return lines.join('\n');
+  return upsertTomlLine(content, 'settings', 'shims_dir', `shims_dir = "${tomlPath(dir)}"`);
 }
 
 /**
@@ -484,15 +468,7 @@ export function upsertShimsDir(content: string, dir: string): string {
  * config, or null when it is absent. Used by `agentenv doctor`.
  */
 export function getShimsDirValue(content: string): string | null {
-  const lines = content.split('\n');
-  const headerIdx = lines.findIndex((line) => /^\s*\[settings\]\s*$/.test(line));
-  if (headerIdx === -1) return null;
-  for (let i = headerIdx + 1; i < lines.length; i++) {
-    if (/^\s*\[[^[]/.test(lines[i])) break;
-    const match = lines[i].match(/^\s*shims_dir\s*=\s*"([^"]+)"/);
-    if (match) return match[1];
-  }
-  return null;
+  return readTomlString(content, 'settings', 'shims_dir');
 }
 
 /**
@@ -503,30 +479,7 @@ export function getShimsDirValue(content: string): string | null {
  * counterpart to upsertShimsDir, used by `shell-fix --revert`.
  */
 export function removeShimsDirValue(content: string): string {
-  const lines = content.split(/\r?\n/);
-  const shimsIdx = lines.findIndex((line) => /^\s*shims_dir\s*=/.test(line.trim()));
-  if (shimsIdx === -1) return content;
-  lines.splice(shimsIdx, 1);
-
-  const headerIdx = lines.findIndex((line) => /^\s*\[settings\]\s*$/.test(line.trim()));
-  if (headerIdx !== -1) {
-    let empty = true;
-    for (let i = headerIdx + 1; i < lines.length; i++) {
-      const trimmed = lines[i].trim();
-      if (/^\s*\[.*\]$/.test(trimmed)) break;
-      if (trimmed !== '') {
-        empty = false;
-        break;
-      }
-    }
-    if (empty) {
-      lines.splice(headerIdx, 1);
-      if (lines[headerIdx]?.trim() === '') lines.splice(headerIdx, 1);
-    }
-  }
-
-  while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop();
-  return lines.length > 0 ? `${lines.join('\n')}\n` : '';
+  return removeTomlLine(content, 'settings', 'shims_dir');
 }
 
 /**

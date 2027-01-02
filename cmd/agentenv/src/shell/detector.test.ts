@@ -801,3 +801,24 @@ describe('shell-fix --revert restores recorded previous values', () => {
     assert.equal(fs.readFileSync(file, 'utf-8'), '[settings]\nshims_dir = "C:/mine"\njobs = 4\n');
   });
 });
+
+describe('Codex config with comments on its table headers', () => {
+  it('adds shell_path to the existing [windows] table and reverts cleanly', () => {
+    const statePath = tempStatePath();
+    const home = tempHome();
+    const file = path.join(home, '.codex', 'config.toml');
+    const original = '[windows] # mine\nsandbox = "elevated"\n\n[other]\nshell_path = "keep"\n';
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, original);
+
+    persist([applyAgentShellFix('codex_cli', bashExe, home)], bashExe, statePath);
+    assert.equal(
+      fs.readFileSync(file, 'utf-8'),
+      original.replace('# mine\n', `# mine\nshell_path = ${JSON.stringify(bashExe)}\n`),
+    );
+    assert.equal(checkAgentShellConfiguration('codex_cli', home, existsOnly()).shell, bashExe);
+
+    revertShellFixes(statePath);
+    assert.equal(fs.readFileSync(file, 'utf-8'), original);
+  });
+});

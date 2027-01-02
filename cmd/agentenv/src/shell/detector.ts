@@ -7,9 +7,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as winPath from 'path/win32';
 import * as child_process from 'child_process';
-import * as toml from 'toml';
 import { AGENT_KEYS } from '../config/schema.js';
 import type { AgentKey } from '../config/schema.js';
+import { readTomlString, removeTomlLine, upsertTomlLine } from '../config/toml-edit.js';
 import { homeDir } from '../adapters/agent-dirs.js';
 import {
   getShimsDirValue,
@@ -881,28 +881,7 @@ function patchOpenCodeShellFix(bashExe: string, home: string): ShellFixResult {
  * Returns the original content when no change is needed.
  */
 function setTomlWindowsShellPath(content: string, valueLine: string): string {
-  const lines = content.split(/\r?\n/);
-  let windowsSectionIndex = -1;
-  let shellPathIndex = -1;
-
-  for (let i = 0; i < lines.length; i++) {
-    const trimmed = lines[i].trim();
-    if (trimmed === '[windows]') windowsSectionIndex = i;
-    if (/^shell_path\s*=/.test(trimmed)) shellPathIndex = i;
-  }
-
-  if (windowsSectionIndex === -1) {
-    return `${content.replace(/\s+$/, '')}\n\n[windows]\n${valueLine}\n`;
-  }
-
-  if (shellPathIndex !== -1) {
-    if (lines[shellPathIndex].trim() === valueLine) return content;
-    lines[shellPathIndex] = valueLine;
-    return lines.join('\n');
-  }
-
-  lines.splice(windowsSectionIndex + 1, 0, valueLine);
-  return lines.join('\n');
+  return upsertTomlLine(content, 'windows', 'shell_path', valueLine);
 }
 
 /**
@@ -1127,28 +1106,7 @@ function checkClaudeCodeShell(
  * section, matching what setTomlWindowsShellPath writes.
  */
 function readTomlWindowsShellPath(content: string): string | undefined {
-  const lines = content.split(/\r?\n/);
-  let inWindowsSection = false;
-  for (const raw of lines) {
-    const trimmed = raw.trim();
-    if (/^\[.*]$/.test(trimmed)) {
-      inWindowsSection = trimmed === '[windows]';
-      continue;
-    }
-    if (inWindowsSection) {
-      // The user may have written it as a literal string or with a comment,
-      // so let the TOML parser read the line.
-      if (/^shell_path\s*=/.test(trimmed)) {
-        try {
-          const value = (toml.parse(trimmed) as { shell_path?: unknown }).shell_path;
-          return typeof value === 'string' ? value : undefined;
-        } catch {
-          return undefined;
-        }
-      }
-    }
-  }
-  return undefined;
+  return readTomlString(content, 'windows', 'shell_path') ?? undefined;
 }
 
 /**
@@ -1223,27 +1181,7 @@ function checkOpenCodeShell(
  * content unchanged when no `shell_path` line is present.
  */
 export function removeTomlWindowsShellPath(content: string): string {
-  const lines = content.split(/\r?\n/);
-  const shellPathIndex = lines.findIndex((line) => /^shell_path\s*=/.test(line.trim()));
-  if (shellPathIndex === -1) return content;
-  lines.splice(shellPathIndex, 1);
-
-  const headerIndex = lines.findIndex((line) => line.trim() === '[windows]');
-  if (headerIndex !== -1) {
-    let empty = true;
-    for (let i = headerIndex + 1; i < lines.length; i++) {
-      const trimmed = lines[i].trim();
-      if (/^\[.*]$/.test(trimmed)) break;
-      if (trimmed !== '') {
-        empty = false;
-        break;
-      }
-    }
-    if (empty) lines.splice(headerIndex, 1);
-  }
-
-  while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop();
-  return lines.length > 0 ? `${lines.join('\n')}\n` : '';
+  return removeTomlLine(content, 'windows', 'shell_path');
 }
 
 function revertResult(

@@ -882,3 +882,21 @@ describe('parseOutdated', () => {
     );
   });
 });
+
+describe('global mise config with comments on its table headers', () => {
+  const input = '[settings] # mine\njobs = 4\n\n[env] # also mine\nFOO = "bar"\n';
+
+  it('adds shims_dir to the existing table instead of a second one', () => {
+    assert.equal(
+      upsertShimsDir(input, '/shims'),
+      '[settings] # mine\nshims_dir = "/shims"\njobs = 4\n\n[env] # also mine\nFOO = "bar"\n',
+    );
+  });
+
+  it('reads and removes shims_dir there, and only there', () => {
+    const own = `${input}shims_dir = "not-this"\n`;
+    const written = upsertShimsDir(own, '/shims');
+    assert.equal(getShimsDirValue(written), '/shims');
+    assert.equal(removeShimsDirValue(written), own);
+  });
+});

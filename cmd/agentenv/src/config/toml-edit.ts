@@ -38,6 +38,84 @@ export function setTomlValues(text: string, edits: TomlEdit[]): string | null {
   }
 }
 
+/** Any table header line, with or without a trailing comment. */
+const ANY_HEADER = /^\s*\[\[?[^[\]]+\]\]?\s*(?:#.*)?\s*$/;
+
+/** The line range of `[table]`: its header index and the index just past its last line. */
+function findTomlTable(lines: string[], table: string): { start: number; end: number } | null {
+  const header = new RegExp(String.raw`^\s*\[\s*${table}\s*\]\s*(?:#.*)?\s*$`);
+  const start = lines.findIndex((line) => header.test(line));
+  if (start === -1) return null;
+  const next = lines.findIndex((line, i) => i > start && ANY_HEADER.test(line));
+  return { start, end: next === -1 ? lines.length : next };
+}
+
+/** The index of the `key = ...` line inside `[table]`, or -1. */
+function findTomlKey(lines: string[], table: string, key: string): number {
+  const range = findTomlTable(lines, table);
+  if (!range) return -1;
+  const assignment = new RegExp(String.raw`^\s*${key}\s*=`);
+  return lines.findIndex((line, i) => i > range.start && i < range.end && assignment.test(line));
+}
+
+/** The string `key` holds in `[table]`, or null when it is absent or not a one-line string. */
+export function readTomlString(content: string, table: string, key: string): string | null {
+  const lines = content.split(/\r?\n/);
+  const index = findTomlKey(lines, table, key);
+  if (index === -1) return null;
+  try {
+    const value = (toml.parse(lines[index]) as Record<string, unknown>)[key];
+    return typeof value === 'string' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Put `assignment` (a whole `key = value` line) in `[table]`, replacing the
+ * key's line or adding it right after the header. For files agentenv doesn't
+ * own, where everything else must stay as the user wrote it.
+ */
+export function upsertTomlLine(
+  content: string,
+  table: string,
+  key: string,
+  assignment: string,
+): string {
+  const lines = content.split(/\r?\n/);
+  const range = findTomlTable(lines, table);
+  if (!range) {
+    const trimmed = content.trimEnd();
+    return `${trimmed === '' ? '' : `${trimmed}\n\n`}[${table}]\n${assignment}\n`;
+  }
+  const index = findTomlKey(lines, table, key);
+  if (index === -1) lines.splice(range.start + 1, 0, assignment);
+  else if (lines[index].trim() === assignment) return content;
+  else lines[index] = assignment;
+  return lines.join(content.includes('\r\n') ? '\r\n' : '\n');
+}
+
+/**
+ * Counterpart of upsertTomlLine: drop the key's line, and the table header too
+ * when nothing else is left in it. Unchanged when the key isn't there.
+ */
+export function removeTomlLine(content: string, table: string, key: string): string {
+  const lines = content.split(/\r?\n/);
+  const index = findTomlKey(lines, table, key);
+  if (index === -1) return content;
+  lines.splice(index, 1);
+
+  const range = findTomlTable(lines, table);
+  if (range && lines.slice(range.start + 1, range.end).every((line) => line.trim() === '')) {
+    lines.splice(range.start, 1);
+    if (lines[range.start]?.trim() === '') lines.splice(range.start, 1);
+  }
+
+  while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop();
+  const eol = content.includes('\r\n') ? '\r\n' : '\n';
+  return lines.length > 0 ? `${lines.join(eol)}${eol}` : '';
+}
+
 function plain(text: string): Record<string, unknown> {
   return JSON.parse(JSON.stringify(toml.parse(text))) as Record<string, unknown>;
 }
