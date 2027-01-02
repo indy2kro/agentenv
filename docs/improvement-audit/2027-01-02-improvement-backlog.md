@@ -1,6 +1,6 @@
 # Improvement Backlog — 2027-01-02
 
-Target: 40 · Found: 48 deduplicated items · Completed: 20/48
+Target: 40 · Found: 48 deduplicated items · Completed: 21/48
 
 > **How to use this document — read before implementing anything.**
 > As you finish each item, change `- [ ]` to `- [x]`, append ` ✅ <commit-sha>`,
@@ -121,7 +121,7 @@ Each item is counted once, under the area of its first reference.
 
 ## UX & affordances   (UX-NN)
 
-- [ ] **UX-01** `status` prints "Validation: 1 error(s)" but never the error — `commands/status.ts:612-619,640-649` · effort S · impact med
+- [x] **UX-01** `status` prints "Validation: 1 error(s)" but never the error — `commands/status.ts:612-619,640-649` · effort S · impact med ✅ b3337c8
   **Reproduced** with an unnamed custom tool. Warnings are listed, errors only counted, so the user has to know to try `--json` or `doctor`.
 - [ ] **UX-02** `remove <agent>` leaves the agent's hooks and instruction blocks in place without saying so — `commands/config-edit.ts:229-284` · effort S · impact med
   The agent looks disabled, but its rtk hook keeps running. Print the matching `agentenv uninstall --unwire-agents <agent>` command, or offer to run it.
