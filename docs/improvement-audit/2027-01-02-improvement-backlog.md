@@ -1,6 +1,6 @@
 # Improvement Backlog — 2027-01-02
 
-Target: 40 · Found: 48 deduplicated items · Completed: 27/48
+Target: 40 · Found: 48 deduplicated items · Completed: 28/48
 
 > **How to use this document — read before implementing anything.**
 > As you finish each item, change `- [ ]` to `- [x]`, append ` ✅ <commit-sha>`,
@@ -127,7 +127,7 @@ Each item is counted once, under the area of its first reference.
   The agent looks disabled, but its rtk hook keeps running. Print the matching `agentenv uninstall --unwire-agents <agent>` command, or offer to run it.
 - [ ] **UX-03** `setup --yes --config <path>` silently ignores `--agents`, `--scope`, `--no-tier2`, `--no-rtk` and `--superpowers` — `commands/setup.ts:214-230` · effort S · impact low
   Make the combination a usage error (exit 2), as the other commands do for conflicting flags.
-- [ ] **UX-04** `apply --only files` ends with "everything is configured and verified" — `commands/apply.ts:329-333,795-800` · effort S · impact low
+- [x] **UX-04** `apply --only files` ends with "everything is configured and verified" — `commands/apply.ts:329-333,795-800` · effort S · impact low ✅ 6ec0b34
   The summary only looks at `--skip-mise-install`, so a run that installed and wired nothing claims the opposite. Name the steps that ran.
 - [ ] **UX-05** `doctor --section Tools` is a usage error when mise or the config is missing — `commands/doctor.ts:353-354,394,687-695` · effort S · impact low
   The early returns leave those sections out, so a valid name exits 2 with "No doctor section matched". Say why the section is unavailable.
