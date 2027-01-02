@@ -98,6 +98,34 @@ describe('configuration persistence', () => {
     assert.equal(ctags?.version, expected);
   });
 
+  it('keeps every OS of a per-OS custom-tool version when saving', () => {
+    const configPath = path.join(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'agentenv-config-')),
+      'agentenv.toml',
+    );
+    const version = { windows: '1.0-win', macos: '1.0-mac', linux: '1.0-linux' };
+    fs.writeFileSync(
+      configPath,
+      [
+        '[[custom_tools]]',
+        'name = "ctags"',
+        'description = "symbols"',
+        'mise_source = "github:example/ctags"',
+        '[custom_tools.version]',
+        ...Object.entries(version).map(([key, value]) => `${key} = "${value}"`),
+      ].join('\n'),
+    );
+
+    const loaded = loadConfig(configPath);
+    saveConfig({ ...loaded, tools: { ...loaded.tools, bat: !loaded.tools?.bat } }, configPath);
+    const saved = JSON.parse(JSON.stringify(toml.parse(fs.readFileSync(configPath, 'utf-8'))));
+    assert.deepEqual(saved.custom_tools[0].version, version);
+    assert.equal(
+      loadConfig(configPath).custom_tools?.[0].version,
+      loaded.custom_tools?.[0].version,
+    );
+  });
+
   it('serializes tool_versions pins and round-trips them through loadConfig', () => {
     const content = configToToml({ tool_versions: { jq: '1.7.1', fd: '1.0' } });
     assert.match(content, /\[tool_versions\]/);

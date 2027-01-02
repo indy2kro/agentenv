@@ -18,7 +18,10 @@ export interface CustomTool {
   path_macos?: string;
   path_linux?: string;
   mise_source?: string;
+  /** The version for the OS agentenv runs on. */
   version?: string;
+  /** The per-OS `version` table `version` was picked from, kept so a save writes it back whole. */
+  version_by_os?: Record<string, string>;
 }
 
 export interface RtkConfig {
@@ -563,7 +566,12 @@ export function configToToml(config: AgentenvConfig): string {
       if (ct.already_installed !== undefined)
         lines.push(`already_installed = ${ct.already_installed}`);
       if (ct.mise_source) lines.push(`mise_source = ${tomlString(ct.mise_source)}`);
-      if (ct.version) lines.push(`version = ${tomlString(ct.version)}`);
+      if (ct.version_by_os) {
+        const entries = Object.entries(ct.version_by_os).map(
+          ([os, version]) => `${os} = ${tomlString(version)}`,
+        );
+        lines.push(`version = { ${entries.join(', ')} }`);
+      } else if (ct.version) lines.push(`version = ${tomlString(ct.version)}`);
       if (ct.path_windows) lines.push(`path_windows = ${tomlString(ct.path_windows)}`);
       if (ct.path_macos) lines.push(`path_macos = ${tomlString(ct.path_macos)}`);
       if (ct.path_linux) lines.push(`path_linux = ${tomlString(ct.path_linux)}`);
@@ -874,7 +882,8 @@ function normalizeConfig(config: AgentenvConfig): AgentenvConfig {
               ? 'macos'
               : 'linux';
         const picked = versions[platformKey] ?? versions[process.platform];
-        if (picked !== undefined) result.version = picked;
+        result.version = picked;
+        result.version_by_os = { ...versions };
       }
 
       return result;
