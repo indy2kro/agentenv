@@ -1,6 +1,6 @@
 # Improvement Backlog — 2027-01-02
 
-Target: 40 · Found: 48 deduplicated items · Completed: 8/48
+Target: 40 · Found: 48 deduplicated items · Completed: 9/48
 
 > **How to use this document — read before implementing anything.**
 > As you finish each item, change `- [ ]` to `- [x]`, append ` ✅ <commit-sha>`,
@@ -80,7 +80,7 @@ Each item is counted once, under the area of its first reference.
   **Reproduced** for Claude: with `CLAUDE_CONFIG_DIR` set, the fix was written to `~/.claude/settings.json`, which that agent doesn't read. `status` checks the same wrong path and looks fine. Use the helpers in `adapters/agent-dirs.ts`.
 - [x] **BUG-09** A comment after a table header makes the line-based TOML editors add a second table — `toolchain/mise.ts:445,469`, `shell/detector.ts:884,1129` · effort S · impact med ✅ 6fa207b
   **Reproduced** for mise: `[settings] # mine` got a second `[settings]`, which is invalid TOML in the global mise config. The Codex `[windows]` editor uses the same exact match. Share one header matcher.
-- [ ] **BUG-10** `apply` replaces a `shims_dir` the user set in the global mise config — `toolchain/mise.ts:223-230,442-461` · effort S · impact med
+- [x] **BUG-10** `apply` replaces a `shims_dir` the user set in the global mise config — `toolchain/mise.ts:223-230,442-461` · effort S · impact med ✅ 49a478b
   **Reproduced**. Only the `MISE_SHIMS_DIR` environment variable is honored. Read the configured value first and use it as the shims directory.
 - [ ] **BUG-11** A per-OS `version` table on a custom tool is reduced to the current OS when the config is saved — `config/schema.ts:861-873,566` · effort S · impact med
   **Reproduced**. The format is documented, so one `agentenv add` on Windows removes the macOS and Linux pins for the whole team.
